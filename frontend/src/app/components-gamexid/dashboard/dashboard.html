@@ -1,0 +1,148 @@
+<gx-branch-catalog />
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Control / Visibilidad operativa</p>
+    <h1 class="page-title">Centro de operaciones</h1>
+    <p class="page-sub">{{ branchName() }} · inventario centralizado en MySQL</p>
+  </div>
+</div>
+
+@if (store.error() && !store.loaded()) {
+  <div class="notice status-error" role="alert">
+    <gx-icon name="alert" /><span>{{ store.error() }}</span>
+    <button class="btn-secundario retry" (click)="store.refresh()">Reintentar</button>
+  </div>
+}
+
+@if (!store.loaded()) {
+  <div class="metrics">
+    @for (n of [1, 2, 3, 4]; track n) {
+      <div class="skeleton" style="height: 128px"></div>
+    }
+  </div>
+  <div class="grid-2"><div class="skeleton" style="height: 300px"></div><div class="skeleton" style="height: 300px"></div></div>
+} @else {
+  <section class="metrics" aria-label="Indicadores de inventario">
+    <article class="metric panel">
+      <div class="metric-top"><span>Unidades disponibles</span><gx-icon name="package" /></div>
+      <strong [gxCount]="available()"></strong>
+      <span class="metric-note"><span class="tag-gx ok"><span class="dot"></span>en sede</span> seriales activos</span>
+    </article>
+    <article class="metric panel">
+      <div class="metric-top"><span>Ingresadas hoy</span><gx-icon name="scan" /></div>
+      <strong [gxCount]="today()"></strong>
+      <span class="metric-note"
+        ><span class="tag-gx" [class.ok]="delta() > 0" [class.warn]="delta() < 0">{{ delta() > 0 ? '+' : '' }}{{ delta() }}</span> vs. ayer</span
+      >
+      <svg class="spark" viewBox="0 0 240 60" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="dash-spark" x1="0" x2="1">
+            <stop offset="0" stop-color="var(--k-ok)" /><stop offset=".45" stop-color="var(--k-brand)" /><stop offset="1" stop-color="var(--k-sec-mov)" />
+          </linearGradient>
+        </defs>
+        <polyline class="spark-line" [attr.points]="spark()" fill="none" stroke="url(#dash-spark)" stroke-width="2" stroke-linejoin="round" />
+      </svg>
+    </article>
+    <article class="metric panel">
+      <div class="metric-top"><span>Stock en la red</span><gx-icon name="pin" /></div>
+      <strong [gxCount]="networkStock()"></strong>
+      <span class="metric-note">{{ workspace.branches().length }} sedes · 1 depósito</span>
+    </article>
+    <article class="metric panel">
+      <div class="metric-top"><span>Movimientos</span><gx-icon name="swap" /></div>
+      <strong [gxCount]="local().length"></strong>
+      <span class="metric-note">historial de esta sede</span>
+    </article>
+  </section>
+
+  <div class="grid-2">
+    <section class="panel" data-enter>
+      <div class="panel-header">
+        <div>
+          <h2 class="section-title"><gx-icon name="chart" [size]="15" />Volumen de ingreso</h2>
+          <p class="page-sub">Unidades registradas por día · {{ branchName() }}</p>
+        </div>
+        <span class="tag-gx">Últimos 7 días</span>
+      </div>
+      <div class="chart" role="img" aria-label="Unidades ingresadas en los últimos siete días">
+        @for (day of weekly(); track $index; let last = $last) {
+          <div class="chart-column" [class.today]="last">
+            <span class="chart-value">{{ day.count }}</span>
+            <div class="chart-track"><div class="bar" [style.height.%]="(day.count / maximum()) * 100"></div></div>
+            <span class="chart-day">{{ day.label }}</span>
+          </div>
+        }
+      </div>
+    </section>
+
+    <section class="panel" data-enter>
+      <div class="panel-header">
+        <div>
+          <h2 class="section-title"><gx-icon name="activity" [size]="15" />Actividad de la red</h2>
+          <p class="page-sub">
+            Últimos movimientos registrados en la API
+            @if (store.updatedAt(); as t) { · {{ t | date: 'HH:mm:ss' }} }
+          </p>
+        </div>
+        <span class="live-dot"><i></i>EN VIVO</span>
+      </div>
+      <div class="feed">
+        @for (m of feed(); track m.id) {
+          <div class="feed-item">
+            <span class="feed-ico tag-gx {{ meta[m.type]?.tone }}"><gx-icon [name]="meta[m.type]?.icon || 'adjust'" [size]="15" /></span>
+            <div class="feed-main">
+              <div class="t">{{ m.type }} · {{ productName(m) }}</div>
+              <div class="s">{{ route(m) }} · {{ m.registeredByUserId ? 'Usuario #' + m.registeredByUserId : 'Sistema' }}</div>
+            </div>
+            <div class="feed-side">
+              <div class="q">×{{ quantity(m) }}</div>
+              <div class="s">{{ m.createdAtUtc | date: 'dd/MM HH:mm' }}</div>
+            </div>
+          </div>
+        } @empty {
+          <div class="empty">
+            <gx-icon name="history" [size]="28" />
+            <p>Todavía no hay movimientos. El primer ingreso aparecerá acá automáticamente.</p>
+          </div>
+        }
+      </div>
+    </section>
+  </div>
+
+  <div class="stock-full">
+    <section class="panel" data-enter>
+      <div class="panel-header">
+        <div>
+          <h2 class="section-title"><gx-icon name="warehouse" [size]="15" />Stock por sede</h2>
+
+        </div>
+        <a routerLink="/sedes" class="btn-secundario sm">Ver sedes</a>
+      </div>
+      @if (workspace.depot(); as depot) {
+        <div class="depot-row">
+          <div><strong>{{ depot.name }}</strong></div>
+          <span class="n" [gxCount]="depotStock()"></span>
+        </div>
+      }
+      <div class="stock-list">
+        @for (row of sedes(); track row.branch.id) {
+          <a
+            class="s-row"
+            routerLink="/sedes"
+            [attr.data-row]="row.branch.id"
+            [class.me]="row.branch.id === workspace.branchId()"
+            [title]="row.branch.address || ''"
+          >
+            <span class="nm">{{ row.branch.name }}</span>
+            <span class="gx-meter" [class.low]="row.count < lowStock"><i [style.width.%]="row.pct"></i></span>
+            <span class="n">{{ row.count }}</span>
+          </a>
+        }
+      </div>
+      <div class="s-legend">
+        <span><i></i>Stock normal</span><span><i class="w"></i>Menos de {{ lowStock }} u. · pedir reposición</span>
+      </div>
+    </section>
+
+  </div>
+}

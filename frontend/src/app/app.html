@@ -1,0 +1,90 @@
+<p-toast
+  position="bottom-right"
+  [breakpoints]="{ '640px': { width: 'calc(100% - 24px)', right: '12px' } }"
+/>
+@if (login()) {
+  <router-outlet />
+} @else {
+  <div class="shell" [class.menu-abierto]="open()">
+    @if (open()) {
+      <button class="mobile-scrim" aria-label="Cerrar menú" (click)="close()"></button>
+    }
+    <aside class="rail" aria-label="Navegación principal">
+      <a routerLink="/dashboard" class="brand" aria-label="Gamexid, inicio"
+        ><gx-isotype class="brand-symbol" [compact]="true" [animated]="true" [loop]="true" /><span class="wordmark"
+          ><b>GAMEXID</b><small>SERIAL TRACKING</small></span
+        ></a
+      >
+      <nav class="nav">
+        <span class="nav-pill" #pill aria-hidden="true"></span>
+        @for (item of navigation; track item.url) {
+          <a
+            [routerLink]="item.url"
+            routerLinkActive="active"
+            class="nav-item"
+            [style.--acc]="item.accent"
+            [attr.aria-label]="item.name"
+            (click)="open.set(false)"
+          >
+            <gx-icon [name]="item.icon" /><span>{{ item.short }}</span
+            ><kbd>{{ item.key }}</kbd>
+          </a>
+        }
+      </nav>
+      <div class="rail-foot">
+        <div class="me">
+          <span class="avatar">{{ workspace.initials() }}</span
+          ><span class="me-text"><b>{{ workspace.user()?.fullName || 'Operador' }}</b><small>{{ workspace.role() }} · {{ workspace.branch()?.name }}</small></span>
+        </div>
+        @if (workspace.connection() === 'offline') {
+          <p class="offline" role="status"><gx-icon name="alert" [size]="14" />Sin conexión con el servidor</p>
+        }
+        <button class="nav-item logout" (click)="logout()" aria-label="Cerrar sesión">
+          <gx-icon name="logout" /><span>Cerrar sesión</span>
+        </button>
+      </div>
+    </aside>
+    <div class="workspace" [style.--acc]="current()?.accent">
+      <header class="topbar">
+        <button
+          class="menu-btn"
+          (click)="open.set(!open())"
+          aria-label="Alternar menú"
+          [attr.aria-expanded]="open()"
+        >
+          <gx-icon name="menu" />
+        </button>
+        <div class="crumb">
+          <span class="ws">Workspace</span><gx-icon class="ws" name="right" [size]="14" /><strong>{{
+            title()
+          }}</strong>
+        </div>
+        <div class="topbar-right">
+          <label class="branch-switch"
+            ><gx-icon name="warehouse" /><select
+              aria-label="Sucursal de trabajo"
+              [ngModel]="workspace.branchId()"
+              (ngModelChange)="workspace.select(+$event)"
+            >
+              @for (b of workspace.selectableBranches(); track b.id) {
+                <option [value]="b.id" [title]="b.address || ''">
+                  {{ b.name }}{{ b.isLegacy ? ' (histórica)' : '' }}
+                </option>
+              }
+            </select></label
+          >
+        </div>
+        <i class="loadbar" #loadbar aria-hidden="true"></i>
+      </header>
+      <main class="contenido">
+        <div class="workspace-content"><router-outlet /></div>
+        <footer class="workspace-footer">
+          <span>Gamexid · Control de inventario serializado</span>
+        </footer>
+      </main>
+      @if (contextoAsistente(); as contexto) {
+        <app-ai-bot [contexto]="contexto" />
+      }
+    </div>
+  </div>
+}

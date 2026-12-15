@@ -1,0 +1,185 @@
+<p class="hint" role="status">{{ workspace.branch()?.name }} · stock del portal de esta sucursal</p>
+@if (!store.platform()) {
+  <section class="chooser" #chooser aria-labelledby="pc-title">
+    <header class="intro">
+      <h1 id="pc-title">Armá tu PC paso a paso</h1>
+      <p>Elegí la plataforma y sumá cada componente del catálogo. Al final revisás precios y preparás el presupuesto.</p>
+    </header>
+    <ol class="how intro">
+      <li><b>1</b><span><strong>Elegí</strong> la plataforma del procesador</span></li>
+      <li><b>2</b><span><strong>Sumá</strong> los componentes, uno por paso</span></li>
+      <li><b>3</b><span><strong>Revisá</strong> precios y presupuesto</span></li>
+    </ol>
+    <div class="platforms">@for (p of platforms; track p.id) {
+      <button type="button" class="platform" [attr.data-platform]="p.id" [class.leaving]="leaving() && leaving() !== p.id"
+        [disabled]="!!leaving() || !workspace.branchId()" (pointerover)="wave($event)" (click)="choose(p.id)" [attr.aria-label]="'Comenzar con ' + p.name">
+        <svg class="die" viewBox="0 0 200 200" aria-hidden="true">
+          @for (d of traces; track $index) { <path class="trace" [attr.d]="d" /> }
+          <rect class="pkg" x="40" y="40" width="120" height="120" rx="10" />
+          <rect class="slab" x="54" y="54" width="92" height="92" rx="4" />
+          @for (c of cores; track c.i) { <rect class="core" [attr.data-i]="c.i" [attr.x]="c.x" [attr.y]="c.y" width="12" height="12" rx="1.5" /> }
+        </svg>
+        <span class="brand">
+          <span class="wordmark">@for (ch of p.name.split(''); track $index) { <span>{{ ch }}</span> }</span>
+          <small>{{ p.lines }}</small>
+        </span>
+        <span class="cta">Comenzar con {{ p.name }} <gx-icon name="arrow" [size]="16" /></span>
+      </button>
+    }</div>
+  </section>
+} @else {
+  <section class="builder">
+    <header class="topbar">
+      <h1><span class="chip" [attr.data-platform]="store.platform()">{{ platformName() }}</span>Armado de tu PC</h1>
+      <div class="running" aria-live="polite"><span>Total hasta ahora</span>
+        @if (totals().length) { @for (t of totals(); track t.currency) { <strong><small>{{ t.currency }}</small>{{ money(t.amount) }}</strong> } }
+        @else { <strong class="muted">—</strong> }
+      </div>
+      <button type="button" class="ghost" [class.armed]="confirmReset()" (click)="reset()">{{ confirmReset() ? '¿Seguro? Reiniciar' : 'Reiniciar' }}</button>
+    </header>
+
+    <div class="layout">
+      <nav class="steps" aria-label="Pasos del armado">
+        @for (s of steps; track s.id) {
+          <button type="button" class="step" [attr.data-slot]="s.id" [class.active]="!summary() && index() === $index" [class.done]="complete(s.id)"
+            [attr.aria-current]="!summary() && index() === $index ? 'step' : null" (click)="open($index)">
+            <span class="ico"><pc-icon [name]="s.icon" [size]="22" />@if (complete(s.id)) { <span class="tick"><pc-icon name="check" [size]="10" /></span> }</span>
+            <span class="txt"><b>{{ s.name }}</b>
+              @if (s.id === 'cooler' && includedCooler()) { <span class="pick">Cooler incluido con el procesador</span> } @else if (chosen(s.id); as item) { <span class="pick">{{ item.product.name }}</span> } @else { <span class="none">Todavía sin elegir</span> }
+            </span>
+            @if (chosen(s.id)?.selected; as offer) { <span class="price">{{ offer.currency || chosen(s.id)?.confirmedCurrency || '' }} {{ money(offer.amount) }}</span> }
+          </button>
+        }
+        <button type="button" class="step final" [class.active]="summary()" (click)="openSummary()">
+          <span class="ico"><gx-icon name="doc" [size]="20" /></span><span class="txt"><b>Resumen y presupuesto</b><span class="none">{{ store.items().length + (includedCooler() ? 1 : 0) }} de {{ steps.length }} componentes</span></span>
+        </button>
+      </nav>
+
+      <section class="stage" aria-live="polite">
+        <div class="meter" aria-hidden="true">@for (s of steps; track s.id) { <i [class.on]="complete(s.id)" [class.here]="!summary() && index() === $index"></i> }</div>
+        @if (!summary()) {
+          <header class="stage-head">
+            <div><small>Paso {{ index() + 1 }} de {{ steps.length }}</small><h2>Elegí tu {{ step().name.toLowerCase() }}</h2></div>
+            <div class="nav"><button type="button" class="ghost" (click)="previous()" [disabled]="index() === 0">Anterior</button>
+              <button type="button" class="primary" (click)="next()" [disabled]="!canAdvance()">{{ index() === steps.length - 1 ? 'Ver resumen' : 'Siguiente paso' }}</button></div>
+          </header>
+          @if (step().id === 'cooler' && chosen('cpu')) {
+            <section class="included-cooler" aria-label="Cooler del procesador">
+              <h3>Cooler del procesador</h3>
+              @if (cooling(); as info) {
+                <p>{{ info.detail }}</p>
+                @if (info.status !== 'excluded') {
+                  @if (info.status === 'unknown' && !includedCooler()) {
+                    <label><input type="checkbox" [(ngModel)]="confirmedCooler" [ngModelOptions]="{standalone: true}" /> Confirmé que esta unidad incluye cooler</label>
+                  }
+                  @if (includedCooler()) {
+                    <p role="status">Seleccionado: cooler incluido · sin costo adicional</p>
+                    <button type="button" class="ghost" (click)="clearIncludedCooler()" [disabled]="busy()">Cambiar refrigeración</button>
+                  } @else {
+                    <button type="button" class="primary" (click)="useIncludedCooler()" [disabled]="busy() || info.status === 'unknown' && !confirmedCooler">Usar cooler incluido</button>
+                  }
+                }
+              } @else {
+                <p>Consultando la presentación del procesador.</p>
+                <button type="button" class="ghost" (click)="prices('cpu')" [disabled]="busy()">Verificar cooler del procesador</button>
+              }
+            </section>
+          }
+          @if (step().id === 'gpu') {
+            <section class="included-cooler" aria-label="Gráficos del procesador">
+              <h3>{{ graphics()?.status === 'required' ? 'Necesitás una placa de video' : graphics()?.status === 'integrated' ? 'Podés usar los gráficos del procesador' : 'Verificá los gráficos del procesador' }}</h3>
+              <p>{{ graphics()?.detail || 'Consultá la ficha del procesador antes de omitir este paso.' }}</p>
+              @if (graphics()?.status === 'integrated' && !chosen('gpu')) { <button class="primary" type="button" (click)="next()">Usar gráficos integrados</button> }
+            </section>
+          }
+          <form class="search" (ngSubmit)="find()"><pc-icon [name]="step().icon" [size]="18" />
+            <input aria-label="Buscar componente" name="search" [(ngModel)]="search" maxlength="80" placeholder="Nombre, modelo o código" />
+            <button class="primary" type="submit" [disabled]="searching() || search.trim().length < 3">{{ searching() ? 'Buscando…' : 'Buscar' }}</button></form>
+          @if (step().id === 'gpu') {
+            <div class="actions" aria-label="Buscar placas por familia">
+              @for (term of ['VGA', 'RTX', 'GTX', 'RADEON']; track term) {
+                <button class="ghost" type="button" (click)="search = term; find()" [disabled]="searching()">{{ term === 'VGA' ? 'Todas las placas' : term }}</button>
+              }
+            </div>
+          }
+          @if (missing().length) { <p class="hint">Primero elegí: @for (slot of missing(); track slot) { <button class="link" type="button" (click)="open(slot === 'cpu' ? 0 : slot === 'mother' ? 1 : 2)">{{ label(slot) }}</button> }</p> }
+          @if (searchError()) { <p class="error" role="alert">{{ searchError() }}</p> }
+          @if (searching()) { <div class="product-grid">@for (n of [1,2,3,4,5,6]; track n) { <div class="product-card skeleton"></div> }</div> }
+          @else if (visible(); as results) {
+            @if (!results.length) { <div class="empty">No hay coincidencias con stock en esta sucursal. Probá otro modelo.</div> }
+            @if (partial()) { <p class="hint">Resultados parciales. Afiná el modelo para encontrar más opciones.</p> }
+            <div class="product-grid">@for (product of results; track product.id) {
+              <article class="product-card" [class.picked]="chosen(step().id)?.product?.id === product.id">
+                <gx-product-photo [id]="product.id" [name]="product.name" [webUrl]="product.webUrl || null" />
+                <h3>{{ product.name }}</h3>
+                <div class="meta"><small>{{ product.code }}</small><small>Stock {{ product.stock ?? '—' }}</small></div>
+                @if (step().id !== 'cpu') {
+                  <details class="hint"><summary>Ver controles de compatibilidad</summary>
+                    @for (check of checks()[product.id] || []; track $index) { <p>{{ check.status === 'checked' ? 'Comprobado' : 'Por revisar' }} · {{ check.title }}: {{ check.detail }}</p> }
+                  </details>
+                }
+                @if (product.price) { <p class="list"><span>Lista portal</span>{{ money(product.price) }}</p> }
+                <button type="button" (click)="add(product)" [disabled]="busy()">{{ chosen(step().id)?.product?.id === product.id ? 'Elegido' : 'Elegir' }}</button>
+              </article>
+            }</div>
+          }
+        } @else {
+          <header class="stage-head">
+            <div><small>Último paso</small><h2>Resumen y presupuesto</h2></div>
+            <div class="nav"><button type="button" class="ghost" (click)="previous()">Anterior</button></div>
+          </header>
+          @if (!store.items().length) { <div class="empty">Todavía no elegiste componentes. Volvé a un paso para empezar.</div> }
+          @if (store.quote(); as quote) {
+            <section aria-label="Controles de compatibilidad" class="hint">
+              @for (check of quote.checks; track $index) { <p [class.error]="check.status === 'incompatible'">{{ check.status === 'checked' ? 'Comprobado' : check.status === 'incompatible' ? 'Incompatible' : 'Por revisar' }} · {{ check.title }}: {{ check.detail }}</p> }
+            </section>
+          }
+          @if (includedCooler()) { <p class="included-cooler" role="status">Refrigeración: cooler incluido con el procesador · sin costo adicional. @if (chosen('cpu')?.coolerConfirmed) { Confirmado por el vendedor. }</p> }
+          <div class="summary">@for (item of store.items(); track item.slot) {
+            <article class="chosen" [attr.data-slot]="item.slot">
+              <div class="chosen-head"><span class="ico"><pc-icon [name]="icon(item.slot)" [size]="18" /></span><div><small>{{ label(item.slot) }}</small><h3>{{ item.product.name }}</h3></div>
+                <button class="icon-btn no-print" type="button" [disabled]="busy()" (click)="remove(item.slot)" [attr.aria-label]="'Quitar ' + label(item.slot)"><gx-icon name="x" [size]="16" /></button></div>
+              @if (item.slot === 'ram' || item.slot === 'storage') { <label class="inline">Unidades / kits <select [ngModel]="item.quantity" (ngModelChange)="quantity(item.slot, $event)" [disabled]="busy()">@for (n of [1,2,3,4]; track n) { <option [value]="n">{{ n }}</option> }</select></label> }
+              <div class="offers">@for (offer of item.offers; track offer.id) {
+                <label class="offer" [class.selected]="item.selected?.id === offer.id"><input type="radio" [name]="'price-' + item.slot" [checked]="item.selected?.id === offer.id" (change)="pick(item.slot, offer)" [disabled]="busy()" />
+                  <span><b>{{ offer.source }}</b><strong>{{ offer.currency || 'Moneda a confirmar' }} {{ money(offer.amount) }}</strong><small>{{ offer.checkedUtc | date:'dd/MM HH:mm' }}</small>
+                  @if (offer.url) { <a [href]="offer.url" target="_blank" rel="noopener noreferrer">Ver fuente</a> }</span></label>
+              }</div>
+              @if (item.selected && !item.selected.currency) { <label class="inline">Confirmá la moneda del portal <select [ngModel]="item.confirmedCurrency || ''" (ngModelChange)="currency(item.slot, $event)" [disabled]="busy()"><option value="">Sin confirmar</option><option value="ARS">ARS</option><option value="USD">USD</option></select></label> }
+              <div class="actions no-print">
+                <label>Bonificación % <input type="number" min="0" max="100" step="0.01" [ngModel]="item.discountPercent || 0" (ngModelChange)="discount(item.slot, $event)" [disabled]="busy()" /></label>
+                @if (item.product.vatRate == null) { <label>IVA a confirmar <select [ngModel]="item.confirmedVatRate ?? ''" (ngModelChange)="tax(item.slot, $event)" [disabled]="busy()"><option value="">Sin confirmar</option><option value="0">0 %</option><option value="10.5">10,5 %</option><option value="21">21 %</option><option value="27">27 %</option></select></label> }
+              </div>
+              <div class="actions no-print"><button type="button" class="ghost" (click)="prices(item.slot)" [disabled]="busy()">Actualizar precios</button><button type="button" class="ghost" (click)="mercado(item.slot)" [disabled]="busy()">Buscar en Mercado Libre</button></div>
+              @for (notice of item.notices; track $index) { <p class="hint">{{ notice }}</p> }
+              @if (listingSlot() === item.slot) {
+                <div class="listings no-print"><p class="hint">{{ listingNotice() }}</p>
+                  @for (offer of listings(); track offer.id) { <article><b>{{ offer.title }}</b><span>{{ offer.currency }} {{ money(offer.amount) }}</span><a [href]="offer.url" target="_blank" rel="noopener noreferrer">Revisar publicación y vendedor</a><button type="button" class="ghost" [disabled]="busy()" (click)="confirm(offer)">Confirmar esta publicación</button></article> }
+                </div>
+              }
+            </article>
+          }</div>
+          @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+          <button class="primary calculate no-print" type="button" (click)="calculate()" [disabled]="busy() || !store.items().length">{{ busy() ? 'Consultando fuentes…' : 'Calcular presupuesto' }}</button>
+          @if (store.quote(); as quote) {
+            <section class="quote" aria-label="Presupuesto">
+              <header class="document-head"><strong class="document-brand">GAMEXID</strong><div><h2>PRESUPUESTO</h2><p>{{ quote.checkedUtc | date:'dd/MM/yyyy HH:mm' }}</p><button class="ghost no-print" type="button" (click)="print()">Imprimir</button></div></header>
+              <div class="document-data"><b>Sucursal: {{ workspace.branch()?.name }}</b><span>{{ workspace.branch()?.address }}</span><span>Precios de las fuentes elegidas, con IVA incluido. Desglose neto a continuación.</span></div>
+              <div class="document-scroll"><table class="document-lines"><thead><tr><th>Código</th><th>Cant.</th><th>Producto</th><th>Precio neto</th><th>IVA</th><th>Bonif.</th><th>Importe neto</th></tr></thead><tbody>
+                @for (line of quote.lines; track line.slot) { <tr><td>{{ line.product.code }}</td><td>{{ line.quantity }}</td><td>{{ line.product.name }}<small>{{ line.offer?.source }}</small></td><td>{{ line.currency }} {{ line.netUnitPrice != null ? money(line.netUnitPrice) : 'Pendiente' }}</td><td>{{ line.vatRate != null ? line.vatRate + '%' : 'Pendiente' }}</td><td>{{ line.discountPercent || 0 }}%</td><td>{{ line.currency }} {{ line.netSubtotal != null ? money(line.netSubtotal) : 'Pendiente' }}</td></tr> }
+              </tbody></table></div>
+              @for (total of quote.totals; track total.currency) {
+                <div class="document-totals"><div><span>Subtotal neto {{ total.currency }}</span><b>{{ money(total.netSubtotal || 0) }}</b></div>
+                  @for (tax of total.taxes || []; track tax.rate) { <div><span>IVA {{ tax.rate }}%</span><b>{{ money(tax.amount) }}</b></div> }
+                  <div class="total"><span>TOTAL {{ total.currency }}</span><strong>{{ money(total.amount) }}</strong></div>
+                </div>
+              }
+              @if (quote.missingPrices) { <p class="error">Presupuesto parcial: {{ quote.missingPrices }} componente(s) sin precio, moneda o IVA confirmado.</p> }
+              <p class="document-note">Presupuesto orientativo, no válido como factura. Sin envío ni mano de obra. No reserva stock. Monedas separadas. Vigencia de precios: 15 minutos.</p>
+            </section>
+          }
+        }
+      </section>
+    </div>
+  </section>
+}

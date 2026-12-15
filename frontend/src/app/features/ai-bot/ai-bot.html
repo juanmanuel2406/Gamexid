@@ -1,0 +1,89 @@
+@if (abierto()) {
+  <section class="chat" role="dialog" aria-labelledby="titulo-asistente" (keydown.escape)="cerrar()"
+    animate.enter="chat-entra">
+    <header>
+      <gx-isotype class="marca" [animated]="true" label="" />
+      <div class="titulo">
+        <strong id="titulo-asistente">Asistente Gamexid</strong>
+        <small><span class="ctx">{{ contexto() }}</span>{{ workspace.branch()?.name }}</small>
+      </div>
+      <button type="button" class="icono" (click)="cerrar()" aria-label="Cerrar asistente"><gx-icon name="x" /></button>
+    </header>
+    <div class="conversacion" #historial role="log" aria-live="polite" aria-relevant="additions" [attr.aria-busy]="enviando()">
+      @if (!mensajes().length) {
+        <div class="bienvenida">
+          <p class="hola">¿Qué necesitás encontrar?</p>
+          <p>Encontrá productos, compará características y entendé para qué sirven. Si hace falta ampliar una ficha, consulto la web y te muestro las fuentes.</p>
+          <div class="capacidades"><span>Catálogo y fotos</span><span>Fichas con fuentes</span><span>Pedidos de tu sede</span></div>
+          <div class="sugerencias">
+            @if (contexto() === 'Armado') {
+              <button type="button" (click)="sugerir('Revisá los componentes que elegí: ¿qué incompatibilidades o datos pendientes tiene mi armado?')"><gx-icon name="cpu" [size]="15" />Revisar mi armado</button>
+              <button type="button" (click)="sugerir('Quiero mejorar esta PC. ¿Qué necesitás saber sobre mi presupuesto y el uso que le voy a dar?')">Mejorar esta PC</button>
+            }
+            <button type="button" (click)="sugerir('¿Qué gabinete tiene 3 coolers?')"><gx-icon name="package" [size]="15" />Gabinetes con 3 coolers</button>
+            <button type="button" (click)="sugerir('¿Cuál es el último pedido de esta sucursal?')"><gx-icon name="doc" [size]="15" />Último pedido</button>
+            <button type="button" (click)="sugerir('Buscá un SSD NVMe del catálogo y explicame sus especificaciones con fuentes.')"><gx-icon name="search" [size]="15" />Entender un SSD</button>
+            <button type="button" (click)="sugerir('Busco memoria RAM para mi PC, ¿qué datos necesitás para elegir una compatible?')"><gx-icon name="cpu" [size]="15" />Elegir memoria RAM</button>
+          </div>
+        </div>
+      }
+      @for (mensaje of mensajes(); track $index) {
+        <article class="mensaje" [class.usuario]="mensaje.rol === 'usuario'">
+          <small class="autor">{{ mensaje.rol === 'usuario' ? 'Vos' : 'Gamexid' }}</small>
+          <app-ai-markdown [texto]="mensaje.texto" [imagenes]="mensaje.imagenes" />
+          @if (mensaje.productos.length) {
+            <div class="productos">
+              @for (producto of mensaje.productos; track producto.id) {
+                <div class="producto">
+                  <strong>{{ producto.name }}</strong><small class="codigo">{{ producto.code }}</small>
+                  <app-ai-markdown [texto]="foto(producto)" [imagenes]="mensaje.imagenes" />
+                  @if (enlaceSeguro(producto); as enlace) {
+                    <a [href]="enlace" target="_blank" rel="noopener noreferrer">Ver ficha en Gaming City <gx-icon name="arrow" [size]="13" /></a>
+                  }
+                </div>
+              }
+            </div>
+          }
+          @for (investigacion of mensaje.investigaciones || []; track $index) {
+            <app-ai-web-research [investigacion]="investigacion" />
+          }
+          @for (aviso of mensaje.avisos || []; track $index) { <p class="aviso-fuente">{{ aviso }}</p> }
+          @if (mensaje.fuentes.length) {
+            <small class="fuentes">{{ mensaje.fuentes.join(' · ') }}<br />{{ mensaje.fecha | date:'dd/MM/yyyy HH:mm' }}</small>
+          }
+        </article>
+      }
+      @if (enviando()) {
+        <div class="espera" role="status" animate.enter="espera-entra">
+          <span class="puntos" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="espera-texto">{{ demora() ? 'Revisando las fuentes… puede tardar hasta 90 segundos.' : 'Consultando ' + (contexto() === 'Armado' ? 'tu armado' : contexto() === 'Productos' ? 'el catálogo' : 'los pedidos') + '…' }}</span>
+          <span class="barra" aria-hidden="true"></span>
+        </div>
+      }
+    </div>
+    <footer>
+      @if (comprobando()) { <p role="status" class="conectando"><span class="led" aria-hidden="true"></span>Conectando con el asistente…</p> }
+      @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+      @if (!disponible() && !comprobando()) {
+        <button type="button" class="reintentar" (click)="comprobar()"><gx-icon name="refresh" [size]="14" />Volver a comprobar</button>
+      }
+      <form (ngSubmit)="enviar()">
+        <label class="sr-only" for="pregunta-asistente">Mensaje al asistente</label>
+        <textarea #entrada id="pregunta-asistente" name="mensaje" [(ngModel)]="texto" rows="2" maxlength="1500"
+          placeholder="Escribí tu consulta…" [disabled]="!disponible()" (keydown.control.enter)="enviar()"></textarea>
+        <button type="submit" class="enviar" [class.ocupado]="enviando()" [disabled]="!disponible() || enviando() || !texto.trim() || !workspace.branchId()" aria-label="Enviar consulta">
+          @if (enviando()) { <span class="giro" aria-hidden="true"></span> } @else { <gx-icon name="arrow" /> }
+        </button>
+      </form>
+      <div class="pie"><span>Solo consultas · Revisá los datos antes de operar · Ctrl + Enter para enviar</span>
+        <button type="button" (click)="limpiar()" [disabled]="enviando() || !mensajes().length">Limpiar chat</button></div>
+    </footer>
+  </section>
+}
+<button #boton class="abrir" type="button" (click)="alternar()" [class.activo]="abierto()" [class.pensando]="enviando() && !abierto()"
+  [attr.aria-expanded]="abierto()" aria-label="Abrir asistente de productos y pedidos">
+  <span class="abrir-icono">
+    @if (abierto()) { <gx-icon name="x" [size]="20" /> } @else { <gx-isotype tone="dark" label="" /> }
+  </span>
+  <span class="abrir-texto"><b>Asistente</b><small>{{ contexto() }}</small></span>
+</button>
