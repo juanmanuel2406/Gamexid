@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using Gamexid.Api.PcBuilder;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Gamexid.Services;
@@ -16,22 +18,21 @@ builder.Services.AddSingleton(database);
 builder.Services.AddDbContext<GamexidDbContext>(database.Configure);
 builder.Services.AddSingleton<PdfInvoiceExtractor>();
 builder.Services.AddMemoryCache();
-builder.Services.AddHttpClient<Gamexid.Api.PcBuilder.PcBuilderService>(client => {
-    client.Timeout = TimeSpan.FromSeconds(12);
-    client.DefaultRequestHeaders.UserAgent.ParseAdd("Gamexid/1.0");
-}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false }).RemoveAllLoggers();
-builder.Services.AddHttpClient<ProductPageReader>(client => {
-    client.Timeout = TimeSpan.FromSeconds(8);
-    client.DefaultRequestHeaders.UserAgent.ParseAdd("Gamexid/1.0");
-}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false }).RemoveAllLoggers();
-builder.Services.AddHttpClient<IGamexidAiService, GeminiGamexidAiService>(client => {
-    client.BaseAddress = new Uri("https://generativelanguage.googleapis.com/v1beta/");
-    client.Timeout = TimeSpan.FromSeconds(25);
-}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false }).RemoveAllLoggers();
-builder.Services.AddHttpClient<ProductWebResearch>(client => {
-    client.BaseAddress = new Uri("https://generativelanguage.googleapis.com/v1beta/");
-    client.Timeout = TimeSpan.FromSeconds(25);
-}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false }).RemoveAllLoggers();
+
+builder.Services.ConfigureHttpClientDefaults(client => client
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+    .RemoveAllLoggers());
+
+builder.Services.AddHttpClient<GamingCityApi>(client =>
+{
+    client.BaseAddress = new Uri("https://portal.gaming-city.com.ar/gcapi/");
+    client.Timeout = TimeSpan.FromSeconds(20);
+});
+builder.Services.AddHttpClient<PcBuilderService>(client => ConfigureProductClient(client, 12));
+builder.Services.AddHttpClient<ProductPageReader>(client => ConfigureProductClient(client, 8));
+builder.Services.AddHttpClient<IGamexidAiService, GeminiGamexidAiService>(ConfigureGemini);
+builder.Services.AddHttpClient<ProductWebResearch>(ConfigureGemini);
+
 builder.Services.AddCors(options => options.AddPolicy("Gamexid", policy => policy
     .WithOrigins(builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? ["http://localhost:4200"])
     .AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
@@ -58,18 +59,9 @@ builder.Services.AddRateLimiter(options =>
     options.AddConcurrencyLimiter("pdf", opt => { opt.PermitLimit = 2; opt.QueueLimit = 0; });
     options.AddConcurrencyLimiter("photos", opt => { opt.PermitLimit = 4; opt.QueueLimit = 12; });
     options.AddFixedWindowLimiter("gc", opt => { opt.PermitLimit = 20; opt.Window = TimeSpan.FromMinutes(1); opt.QueueLimit = 0; });
-    options.AddPolicy("pc-builder", context => RateLimitPartition.GetFixedWindowLimiter(
-        context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "anonymous",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 40, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
-    options.AddPolicy("chat", context => RateLimitPartition.GetFixedWindowLimiter(
-        context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "anonymous",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 8, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    options.AddPolicy("pc-builder", context => LimitPerUser(context, 40));
+    options.AddPolicy("chat", context => LimitPerUser(context, 8));
 });
-builder.Services.AddHttpClient<GamingCityApi>(client =>
-{
-    client.BaseAddress = new Uri("https://portal.gaming-city.com.ar/gcapi/");
-    client.Timeout = TimeSpan.FromSeconds(20);
-}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false }).RemoveAllLoggers();
 builder.Services.AddControllers().AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddOpenApi();
 var app = builder.Build();
@@ -87,7 +79,6 @@ if (args.Contains("--check-gc"))
     }
     return;
 }
-database = app.Services.GetRequiredService<DatabaseConfiguration>();
 if (args.Contains("--check-db"))
 {
     Environment.ExitCode = await DatabaseDiagnostics.CheckAsync(database);
@@ -147,4 +138,28 @@ app.Use(async (context, next) =>
 app.MapControllers();
 GamingCityApi.Map(app);
 app.Run();
+
+static void ConfigureGemini(HttpClient client)
+{
+    client.BaseAddress = new Uri("https://generativelanguage.googleapis.com/v1beta/");
+    client.Timeout = TimeSpan.FromSeconds(25);
+}
+
+static void ConfigureProductClient(HttpClient client, int seconds)
+{
+    client.Timeout = TimeSpan.FromSeconds(seconds);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("Gamexid/1.0");
+}
+
+static RateLimitPartition<string> LimitPerUser(HttpContext context, int limit)
+{
+    var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous";
+    return RateLimitPartition.GetFixedWindowLimiter(userId, _ => new FixedWindowRateLimiterOptions
+    {
+        PermitLimit = limit,
+        Window = TimeSpan.FromMinutes(1),
+        QueueLimit = 0
+    });
+}
+
 public partial class Program { }

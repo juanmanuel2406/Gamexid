@@ -13,6 +13,10 @@ Las pruebas añadidas cubren coincidencias de códigos, usuario activo, alcance 
 
 Las pruebas de pedidos usan EF Core en memoria, sin transacciones reales. No validan restricciones físicas, bloqueos ni reversión de MySQL. La prueba de ingreso manual incluye dos unidades serializadas y cinco unidades sin serial. El reintento duplicado devuelve conflicto.
 
+### Segunda revisión del backend
+
+La compilación Release terminó sin errores ni advertencias y pasaron 123 de 123 pruebas. Los cinco casos adicionales verifican quién puede crear una sede y cómo se valida al usuario antes de procesar un ingreso. Al ejecutar la API localmente, /api/health/live devolvió 200 y las consultas sin sesión a pedidos, estado del asistente y precios del armado devolvieron 401. Estas comprobaciones no utilizaron servicios externos.
+
 ## Servicios locales
 
 Se levantaron por separado Gamexid.Api y Gamexid.Access en puertos locales temporales. Se usó una cuenta descartable sin datos comerciales y se deshabilitó el proveedor de registro de eventos de Windows solo para los procesos de prueba por falta de permiso de escritura.

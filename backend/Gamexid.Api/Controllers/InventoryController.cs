@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using Gamexid.Models;
 using Gamexid.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -57,23 +56,31 @@ public class InventoryController(GamexidDbContext db) : ControllerBase
     [HttpPost("receipts")]
     public async Task<IActionResult> Receipt(ReceiptRequest request, CancellationToken ct)
     {
-        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId) ||
-            !await db.Users.AnyAsync(u => u.Id == userId && u.IsActive, ct)) return Unauthorized();
+        var actor = await User.ActiveUserAsync(db, ct);
+        if (actor is null) return Unauthorized();
+
         if (!await db.Branches.AnyAsync(b => b.Id == request.DestinationBranchId && b.IsActive && b.Code == "DEP-CENTRAL", ct))
             return BadRequest(new { mensaje = "El destino del ingreso debe ser Morón (Depósito Central)." });
-        if (request.Items is null || request.Items.Length is < 1 or > 100 || request.Items.Any(i => i is null))
+        if (!ReceiptValidation.HasValidItems(request))
             return BadRequest(new { mensaje = "Agregá entre 1 y 100 productos." });
         var ids = request.Items.Select(i => i.ProductId).Distinct().ToArray();
         var products = await db.Products.AsNoTracking().Where(p => ids.Contains(p.Id)).ToListAsync(ct);
-        var requestedSerials = request.Items.SelectMany(i => i.Serials ?? []).Where(s => s != null).Select(s => s.Trim().ToUpperInvariant()).ToArray();
+        var requestedSerials = request.Items
+            .SelectMany(item => item.Serials ?? [])
+            .Where(serial => serial != null)
+            .Select(serial => serial.Trim().ToUpperInvariant())
+            .ToArray();
         if (requestedSerials.Length > 10000) return BadRequest(new { mensaje = "El ingreso admite hasta 10000 seriales." });
-        var existingSerials = await db.SerializedUnits.Where(u => requestedSerials.Contains(u.SerialNumber.ToUpper())).Select(u => u.SerialNumber).ToListAsync(ct);
+        var existingSerials = await db.SerializedUnits
+            .Where(unit => requestedSerials.Contains(unit.SerialNumber.ToUpper()))
+            .Select(unit => unit.SerialNumber)
+            .ToListAsync(ct);
         var validation = ReceiptValidation.Validate(request, products, existingSerials);
         if (validation != null) return Conflict(new { mensaje = validation });
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var movement = new InventoryMovement {
             Type = MovementType.Receipt, DestinationBranchId = request.DestinationBranchId,
-            RegisteredByUserId = userId, Notes = request.Notes?.Trim()
+            RegisteredByUserId = actor.Id, Notes = request.Notes?.Trim()
         };
         var newUnits = request.Items.SelectMany(i => i.Serials.Select(serial => new SerializedUnit {
             ProductId = i.ProductId, SerialNumber = serial.Trim().ToUpperInvariant(), CurrentBranchId = request.DestinationBranchId
@@ -107,7 +114,15 @@ public class InventoryController(GamexidDbContext db) : ControllerBase
     }
 
     private static object View(InventoryMovement m) => new {
-        m.Id, type = m.Type switch { MovementType.Receipt => "Ingreso", MovementType.Transfer => "Transferencia", MovementType.Sale => "Venta", MovementType.Return => "Devolución", _ => "Ajuste" },
+        m.Id,
+        type = m.Type switch
+        {
+            MovementType.Receipt => "Ingreso",
+            MovementType.Transfer => "Transferencia",
+            MovementType.Sale => "Venta",
+            MovementType.Return => "Devolución",
+            _ => "Ajuste"
+        },
         m.SourceBranchId, m.DestinationBranchId, m.RegisteredByUserId, m.CreatedAtUtc, m.Notes, m.Items
     };
 }

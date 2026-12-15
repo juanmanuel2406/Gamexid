@@ -106,7 +106,6 @@ public class InventoryRegressionTests
         Assert.NotNull(ReceiptValidation.Validate(Receipt("A", "B"), [product], ["b"]));
     }
 
-
     [Theory]
     [InlineData("-1", "ARS", false)]
     [InlineData("10.001", "ARS", false)]
@@ -148,7 +147,41 @@ public class InventoryRegressionTests
         Assert.Equal(1, await db.InventoryMovements.CountAsync());
     }
 
+    [Theory]
+    [InlineData(UserRole.Operator, true, false)]
+    [InlineData(UserRole.Manager, true, false)]
+    [InlineData(UserRole.Administrator, false, false)]
+    [InlineData(UserRole.Administrator, true, true)]
+    public async Task OnlyActiveAdministratorsCanCreateBranches(UserRole role, bool active, bool allowed)
+    {
+        await using var db = await ReceiptDatabase();
+        var user = await db.Users.SingleAsync();
+        user.Role = role;
+        user.IsActive = active;
+        await db.SaveChangesAsync();
 
+        var controller = new BranchesController(db) { ControllerContext = Context("7") };
+        var result = await controller.Create(new CreateBranchRequest("QA", "Prueba", null), default);
+
+        if (allowed) Assert.IsType<CreatedResult>(result);
+        else Assert.IsType<ForbidResult>(result);
+        Assert.Equal(allowed, await db.Branches.AnyAsync(branch => branch.Code == "QA"));
+    }
+
+    [Fact]
+    public async Task ReceiptChecksTheUserBeforeValidatingItems()
+    {
+        await using var db = await ReceiptDatabase();
+        var controller = new InventoryController(db) { ControllerContext = Context("7") };
+        var empty = new ReceiptRequest(1, null, []);
+        Assert.IsType<BadRequestObjectResult>(await controller.Receipt(empty, default));
+
+        var user = await db.Users.SingleAsync();
+        user.IsActive = false;
+        await db.SaveChangesAsync();
+        Assert.IsType<UnauthorizedResult>(await controller.Receipt(empty, default));
+        Assert.Empty(db.InventoryMovements);
+    }
 
     private static async Task<GamexidDbContext> ReceiptDatabase()
     {
