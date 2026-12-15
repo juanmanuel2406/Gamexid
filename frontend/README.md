@@ -26,4 +26,4 @@ actual. Al cambiar la sede se borran la selección, los precios y el presupuesto
 anteriores. Las verificaciones sin evidencia suficiente quedan pendientes.
 
 El backend debe incluir `/api/catalog/products` con IDs locales de sucursal.
-Consultar el [contrato del backend](https://github.com/juanmanuel2406/Gamexid-Back/blob/main/docs/armado-sucursales.md).
+Consultar el [contrato del backend](../backend/docs/armado-sucursales.md).

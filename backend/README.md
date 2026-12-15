@@ -9,7 +9,7 @@ dotnet run --project Gamexid.Api
 ```
 
 La API escucha en `http://localhost:5000`. Angular se inicia desde la carpeta
-`Gamexid-Front` con `npm start`; su proxy envía `/api` al backend.
+`../frontend` con `npm start`; su proxy envía `/api` al backend.
 
 La conexión de Aiven está en los secretos locales de .NET, identificador
 `gamexid-local-development`, fuera de los repositorios. El certificado CA tiene
@@ -97,7 +97,7 @@ El frontend actual requiere Gamexid.Api y su conexión MySQL; Gamexid.Access ais
 no implementa los endpoints de inventario. Al publicar, verificar todas las rutas
 `/api/`, HTTPS, sesión y configuración privada antes de cambiar el frontend.
 
-## Publicación del 12 de octubre de 2026
+## Antecedente histórico del 12 de octubre de 2026
 
 Producción: https://gamexid.goodlycomunicacion.com.
 
