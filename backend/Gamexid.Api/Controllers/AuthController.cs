@@ -46,8 +46,7 @@ public class AuthController(GamexidDbContext db) : ControllerBase
     [HttpGet("api/access/me")]
     public async Task<IActionResult> Me(CancellationToken ct)
     {
-        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)) return Unauthorized();
-        var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && x.IsActive, ct);
+        var user = await User.ActiveUserAsync(db, ct);
         return user is null ? Unauthorized() : Ok(Profile(user));
     }
 

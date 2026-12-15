@@ -39,8 +39,7 @@ public class InventoryController(GamexidDbContext db) : ControllerBase
     [HttpGet("movements")]
     public async Task<IActionResult> Movements(CancellationToken ct, int? branchId = null)
     {
-        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Unauthorized();
-        var actor = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == userId && u.IsActive, ct);
+        var actor = await User.ActiveUserAsync(db, ct);
         if (actor == null) return Unauthorized();
         if (actor.Role != UserRole.Administrator) {
             if (branchId.HasValue && branchId != actor.BranchId) return Forbid();
@@ -83,11 +82,18 @@ public class InventoryController(GamexidDbContext db) : ControllerBase
         try
         {
             await db.SaveChangesAsync(ct);
+            var unitsByProduct = newUnits.ToLookup(unit => unit.ProductId);
             foreach (var item in request.Items)
-                if (item.RequiresSerialNumber)
-                    foreach (var unit in newUnits.Where(u => u.ProductId == item.ProductId))
-                        movement.Items.Add(new InventoryMovementItem { ProductId = item.ProductId, SerializedUnitId = unit.Id, Quantity = 1 });
-                else movement.Items.Add(new InventoryMovementItem { ProductId = item.ProductId, Quantity = item.Quantity });
+            {
+                if (!item.RequiresSerialNumber)
+                {
+                    movement.Items.Add(new InventoryMovementItem { ProductId = item.ProductId, Quantity = item.Quantity });
+                    continue;
+                }
+
+                foreach (var unit in unitsByProduct[item.ProductId])
+                    movement.Items.Add(new InventoryMovementItem { ProductId = item.ProductId, SerializedUnitId = unit.Id, Quantity = 1 });
+            }
             db.InventoryMovements.Add(movement);
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);

@@ -1,6 +1,4 @@
-using System.Security.Claims;
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Gamexid.Models;
@@ -14,19 +12,28 @@ namespace Gamexid.Api.Controllers;
 [ApiController, Route("api/orders")]
 public class OrdersController(GamexidDbContext db) : ControllerBase
 {
-    private Task<User?> Actor(CancellationToken ct) => int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
-        ? db.Users.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id && x.IsActive, ct)
-        : Task.FromResult<User?>(null);
-    private static bool CanAccess(User actor, int branch) => actor.Role == UserRole.Administrator || actor.BranchId == branch;
     private IQueryable<Order> FullOrders() => db.Orders.Include(x => x.Lines).ThenInclude(x => x.Serials);
     private static bool Text(string? value, int max, bool required = true) =>
         value != null && (!required || !string.IsNullOrWhiteSpace(value)) && value.Length <= max && !value.Any(char.IsControl);
+
+    private static bool ValidAmount(decimal? amount) =>
+        amount is null || (amount is >= 0 and <= 9999999999999999.99m && decimal.Round(amount.Value, 2) == amount);
+
+    private static bool ValidLine(CreateOrderLineDto? line)
+    {
+        if (line is null || !Text(line.Name, 180) || !Text(line.Sku ?? "", 40, false)) return false;
+        if (!Text(line.Ean, 14) || !Regex.IsMatch(line.Ean, @"^(?:\d{8}|\d{12,14})$")) return false;
+        if (line.Expected is < 1 or > 10000 || !ValidAmount(line.UnitPrice) || !ValidAmount(line.Total)) return false;
+
+        return line.Currency is "ARS" or "USD" ||
+            (line.Currency is null && line.UnitPrice is null && line.Total is null);
+    }
 
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken ct, int page = 1, int pageSize = 20,
         int? branchId = null, string? status = null, string? search = null)
     {
-        var actor = await Actor(ct);
+        var actor = await User.ActiveUserAsync(db, ct);
         if (actor is null) return Unauthorized();
         if (page < 1 || page > 100000 || pageSize is < 1 or > 100 ||
             (status != null && status is not ("Pending" or "Partial" or "Received")) ||
@@ -45,24 +52,17 @@ public class OrdersController(GamexidDbContext db) : ControllerBase
     [HttpPost]
     public async Task<IActionResult> Create(CreateOrderDto dto, CancellationToken ct)
     {
-        var actor = await Actor(ct);
+        var actor = await User.ActiveUserAsync(db, ct);
         if (actor is null) return Unauthorized();
-        if (!CanAccess(actor, dto.BranchId)) return Forbid();
+        if (!actor.CanAccessBranch(dto.BranchId)) return Forbid();
         if (dto.Id == Guid.Empty || !Text(dto.Reference, 100) ||
             !Text(dto.FileName ?? "", 255, false) || dto.Created == default ||
             dto.Created > DateTime.UtcNow.AddDays(1) ||
             dto.Lines is null || dto.Lines.Length is < 1 or > 100 ||
-            dto.Lines.Any(l => l == null || !Text(l.Name, 180) || !Text(l.Ean, 14) ||
-                !Regex.IsMatch(l.Ean, @"^(?:\d{8}|\d{12,14})$") || !Text(l.Sku ?? "", 40, false) ||
-                l.Expected is < 1 or > 10000 || l.UnitPrice is < 0 or > 9999999999999999.99m ||
-                l.Total is < 0 or > 9999999999999999.99m ||
-                (l.UnitPrice.HasValue && decimal.Round(l.UnitPrice.Value, 2) != l.UnitPrice) ||
-                (l.Total.HasValue && decimal.Round(l.Total.Value, 2) != l.Total) ||
-                l.Currency is not (null or "ARS" or "USD") ||
-                ((l.UnitPrice.HasValue || l.Total.HasValue) && l.Currency == null)) ||
+            dto.Lines.Any(line => !ValidLine(line)) ||
             dto.Lines.Select(l => l.Ean).Distinct().Count() != dto.Lines.Length)
             return BadRequest(new { mensaje = "Revisá documento, EAN, cantidades, moneda y precios (máximo dos decimales)." });
-        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(dto))));
+        var hash = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(dto)));
         var existing = await FullOrders().AsNoTracking().FirstOrDefaultAsync(x => x.Id == dto.Id, ct);
         if (existing != null)
             return existing.CreatedByUserId == actor.Id && existing.RequestHash == hash
@@ -107,7 +107,7 @@ public class OrdersController(GamexidDbContext db) : ControllerBase
     [HttpPost("{id:guid}/serials")]
     public async Task<IActionResult> SaveSerial(Guid id, SaveSerialDto dto, CancellationToken ct)
     {
-        var actor = await Actor(ct);
+        var actor = await User.ActiveUserAsync(db, ct);
         if (actor is null) return Unauthorized();
         if (!Text(dto.Serial, 100)) return BadRequest(new { mensaje = "Ingresá un serial de hasta 100 caracteres." });
         var serial = dto.Serial.Trim().ToUpperInvariant();
@@ -116,7 +116,7 @@ public class OrdersController(GamexidDbContext db) : ControllerBase
         {
             var order = await FullOrders().FirstOrDefaultAsync(x => x.Id == id, ct);
             if (order == null) return NotFound();
-            if (!CanAccess(actor, order.BranchId)) return Forbid();
+            if (!actor.CanAccessBranch(order.BranchId)) return Forbid();
             var line = order.Lines.FirstOrDefault(x => x.Id == dto.OrderItemId);
             if (line == null) return BadRequest(new { mensaje = "La línea no pertenece al pedido." });
             if (serial == line.Ean || serial.Equals(line.Sku, StringComparison.OrdinalIgnoreCase))

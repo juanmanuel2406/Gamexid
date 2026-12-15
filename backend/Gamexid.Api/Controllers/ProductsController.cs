@@ -10,15 +10,8 @@ public record CreateProductRequest(
     [Required, RegularExpression(@"^(?:\d{8}|\d{12,14})$")] string Ean,
     bool RequiresSerialNumber);
 [ApiController, Route("api/products")]
-public class ProductsController : ControllerBase
+public class ProductsController(GamexidDbContext db) : ControllerBase
 {
-    private readonly GamexidDbContext db;
-
-    public ProductsController(GamexidDbContext db)
-    {
-        this.db = db;
-    }
-
     [HttpGet]
     public async Task<IActionResult> GetAll(CancellationToken ct)
     {
@@ -61,15 +54,7 @@ public class ProductsController : ControllerBase
                 code = "unknown_code", suggestions });
         }
         var product = candidates[0];
-        var matchedBy = "sku";
-        if (unit != null)
-        {
-            matchedBy = "serial";
-        }
-        else if (product.Ean == value)
-        {
-            matchedBy = "ean";
-        }
+        var matchedBy = unit != null ? "serial" : product.Ean == value ? "ean" : "sku";
         return Ok(new { product, matchedBy, unit, alreadyInInventory = unit != null });
     }
 
