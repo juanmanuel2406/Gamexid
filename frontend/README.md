@@ -1,5 +1,21 @@
 # Gamex ID Front
 
+## Versión del 16 de diciembre
+
+Revisá la [guía de operación](../docs/Operacion.md) para configurar correo, claves privadas, migración, pruebas y vuelta atrás. Las cuentas previas requieren activación. La API nueva reemplaza el acceso del piloto.
+
+```mermaid
+flowchart LR
+  Web[Angular 20] --> Proxy[Nginx]
+  Proxy --> API[Gamexid.Api]
+  API --> DB[(MySQL)]
+  API --> SMTP[Correo]
+  API --> GC[Gaming City]
+  API --> AI[Gemini]
+```
+
+Usá Node 24. Angular usa el proxy local hacia el puerto 5000. Ejecutá `npm run lint` y `npm run format:check` junto con los comandos siguientes. Playwright usa Edge local y Chromium en CI.
+
 ```sh
 npm ci
 npm start

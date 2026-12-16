@@ -36,7 +36,7 @@ public class InventoryRegressionTests
         await using var db = CreateDatabase();
         db.Users.Add(new User { Id = 7, FullName = "Test", Email = "test@example.invalid", PasswordHash = "", IsActive = active });
         await db.SaveChangesAsync();
-        var controller = new AuthController(db) { ControllerContext = Context(id) };
+        var controller = new AuthController(db, null!, new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider()) { ControllerContext = Context(id) };
         var result = await controller.Me(default);
         if (status == 200) Assert.IsType<OkObjectResult>(result);
         else Assert.IsType<UnauthorizedResult>(result);
@@ -85,7 +85,7 @@ public class InventoryRegressionTests
         Assert.Equal("Received", order.Status);
         Assert.IsType<ConflictObjectResult>(await Scan("SN-03"));
         Assert.Equal(2, await db.SerializedUnits.CountAsync());
-        Assert.Equal(2, await db.SerialNumbers.CountAsync());
+        Assert.Equal(2, await db.SerializedUnits.CountAsync(x => x.OrderItemId != null));
         Assert.Equal(2, await db.InventoryMovements.CountAsync());
         Assert.All(await db.InventoryMovements.ToListAsync(), m =>
         {

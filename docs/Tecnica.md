@@ -2,7 +2,7 @@
 
 ## Arquitectura y datos
 
-La aplicación Angular 20 envía solicitudes HTTP a la API en ASP.NET Core 9. En desarrollo, el proxy de Angular dirige /api a 127.0.0.1:5000. En el despliegue documentado el 13 de noviembre, Nginx servía Angular y dirigía las solicitudes a Gamexid.Api, con inicio y cierre de sesión en Gamexid.Access. Los servicios comparten cookies. Verificar esa configuración antes de afirmar que continúa en producción.
+La aplicación Angular 20 envía solicitudes HTTP a la API en ASP.NET Core 9. En desarrollo, el proxy de Angular dirige /api a 127.0.0.1:5000. En el despliegue documentado el 13 de noviembre, Nginx servía Angular y dirigía las solicitudes a Gamexid.Api, con inicio y cierre de sesión en Gamexid.Access. Ese esquema es histórico. La versión local del 16 de diciembre concentra el acceso en Gamexid.Api, invalida las cookies anteriores y requiere activar las cuentas. Ver [operación](Operacion.md).
 
 EF Core conecta la API con MySQL en Aiven. Las migraciones se ejecutan de forma explícita con la opción `--migrate`. Revisar el destino y el respaldo antes de aplicarlas. El diagnóstico de la aplicación y el de la base tienen rutas distintas.
 

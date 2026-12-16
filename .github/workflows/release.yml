@@ -1,0 +1,46 @@
+name: Preparar versión
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: dotnet test backend/Gamexid.sln -c Release
+      - run: dotnet publish backend/Gamexid.Api -c Release -r linux-x64 --self-contained true -o release/api
+      - run: npm ci && npm run build && npx playwright install --with-deps chromium && npm test
+        working-directory: frontend
+      - run: |
+          cp -r frontend/dist/Gamexid-Front/browser release/web
+          tar -C release -czf gamexid.tar.gz api web
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gamexid-${{ github.sha }}
+          path: gamexid.tar.gz
+  deploy:
+    needs: package
+    if: vars.GAMEXID_DEPLOY == 'enabled' && github.ref == 'refs/heads/main'
+    environment: staging
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: gamexid-${{ github.sha }}
+      - env:
+          HOST: ${{ secrets.STAGING_HOST }}
+          KEY: ${{ secrets.STAGING_KEY }}
+          KNOWN: ${{ secrets.STAGING_KNOWN_HOSTS }}
+        run: |
+          install -dm700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+          ssh "$HOST" "mkdir /opt/gamexid/releases/$GITHUB_SHA && tar -xz -C /opt/gamexid/releases/$GITHUB_SHA && sudo /opt/gamexid/release.sh $GITHUB_SHA" < gamexid.tar.gz

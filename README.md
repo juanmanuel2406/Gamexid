@@ -1,5 +1,19 @@
 # GameX ID
 
+## Versión del 16 de diciembre
+
+Revisá la [guía de operación](docs/Operacion.md) para configurar correo, claves privadas, migración, pruebas y vuelta atrás. Las cuentas previas requieren activación. La API nueva reemplaza el acceso del piloto.
+
+```mermaid
+flowchart LR
+  Web[Angular 20] --> Proxy[Nginx]
+  Proxy --> API[Gamexid.Api]
+  API --> DB[(MySQL)]
+  API --> SMTP[Correo]
+  API --> GC[Gaming City]
+  API --> AI[Gemini]
+```
+
 Proyecto Final de Análisis de Sistemas. Aplicación para controlar ingresos y pedidos de Gaming City, distinguir el producto comercial de cada unidad física y consultar stock por sucursal.
 
 | Carpeta | Contenido |

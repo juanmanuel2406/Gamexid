@@ -29,6 +29,6 @@ public static class AdminProvisioning
             throw new InvalidOperationException("Revisá correo, nombre y contraseña (8 a 72 caracteres).");
         db.Users.Add(new User { Email = email, FullName = name, PasswordHash = BCrypt.Net.BCrypt.HashPassword(password), Role = UserRole.Administrator });
         await db.SaveChangesAsync();
-        Console.WriteLine("Administrador creado. La contraseña no se guardó en texto plano.");
+        Console.WriteLine("Administrador creado. Solicitá la activación desde el login para confirmar tu correo.");
     }
 }

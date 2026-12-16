@@ -1,7 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { timeout } from 'rxjs';
-import { GamexidService, Branch, User, rolLabel } from '../services-gamexid/gamexid-service';
+import { GamexidService, Branch, User, rolLabel } from '../core/gamexid-service';
 import { MessageService } from 'primeng/api';
 
 export type ServiceState = 'checking' | 'ok' | 'down' | 'pending';
@@ -78,7 +78,7 @@ export class Workspace {
   refreshStatus() {
     if (!this.branches().length) this.refreshBranches();
     this.api
-      .get<{ status?: string; database?: string }>('/api/access/health')
+      .get<{ status?: string; database?: string }>('/api/health/ready')
       .pipe(timeout(5000))
       .subscribe({
         next: (r) => {

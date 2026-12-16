@@ -1,3 +1,19 @@
+# Verificaciones del 16 de diciembre de 2026
+
+| Comprobación local | Resultado |
+| --- | --- |
+| .NET 9 en Release | 127 aprobadas, sin omisiones |
+| Angular 20.3.36 | Compilación correcta, paquete inicial final de 933,48 kB frente al objetivo de 950 kB |
+| Edge con servicios simulados | 62 aprobadas en la ejecución secuencial. Se repitieron los cuatro casos de movimientos, segundo factor, conteo y 404 tras los últimos ajustes |
+| Integración con la API real | Un caso omitido por falta de credenciales de prueba |
+| API local sin conexión configurada | Salud pública 200, disponibilidad privada 401 sin sesión y consulta de usuario 503 |
+| EF Core | SQL generado. Migración sin aplicar a Aiven |
+| Controles estáticos | ESLint, Prettier y dotnet format en el alcance de CI |
+| npm audit | Cero avisos de producción. En desarrollo quedan 14 moderados, uno alto y dos críticos, incluidos Vite y su herramienta de compilación |
+| Diagnósticos externos | MySQL devolvió 1042 y falló la consulta de Gaming City. Sin verificación de los catálogos AMD e Intel |
+
+En la primera pasada en paralelo fallaron tres casos por tiempo y una expectativa de redirección anterior a la página 404. Se corrigió la expectativa y se ejecutó la suite en serie sobre el paquete compilado. Las pruebas de acceso usan correo simulado. No se envió correo comercial ni se modificaron datos de producción. Las comprobaciones anteriores se conservan como registro histórico.
+
 # Registro de verificación · 15 de diciembre de 2026
 
 ## Backend

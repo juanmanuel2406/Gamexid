@@ -8,7 +8,7 @@ import { animate, createTimeline, stagger, svg, utils } from 'animejs';
 import { Workspace } from '../../core/workspace';
 import { Icon } from '../../shared/icon';
 import { PcIcon } from './pc-icon';
-import { ProductPhoto } from '../../components-gamexid/productos/product-photo';
+import { ProductPhoto } from '../../features/productos/product-photo';
 import { PcBuilderStore, PcItem, PcCooling, PcGraphics, PcPlatform, PcProduct, PcOffer, PcQuote } from './pc-builder-store';
 
 interface Step { id: string; name: string; query: string; icon: string; amd?: string; intel?: string; }
@@ -130,7 +130,13 @@ export class PcBuilder {
     if (this.leaving()) return;
     const root = this.chooser()?.nativeElement;
     const branch = this.workspace.branchId();
-    const start = () => { if (branch !== this.workspace.branchId()) return; this.store.platform.set(platform); this.leaving.set(null); this.open(0); };
+    const start = () => {
+      if (branch !== this.workspace.branchId()) return;
+      this.store.platform.set(platform);
+      this.leaving.set(null);
+      this.open(0);
+      requestAnimationFrame(() => document.querySelector('.builder')?.scrollIntoView({ block: 'start' }));
+    };
     if (!root || reducedMotion()) return start();
     this.leaving.set(platform);
     const card = root.querySelector(`[data-platform="${platform}"]`)!, other = root.querySelector(`.platform:not([data-platform="${platform}"])`);

@@ -8,7 +8,7 @@ public record ReceiptRequest(int DestinationBranchId, string? Notes, ReceiptLine
 public static class ReceiptValidation
 {
     public static bool HasValidItems(ReceiptRequest request) =>
-        request.Items is { Length: >= 1 and <= 100 } && request.Items.All(item => item != null);
+        request.Items is { Length: >= 1 and <= StockRules.MaxLines } && request.Items.All(item => item != null);
 
     public static string? Validate(ReceiptRequest request, IReadOnlyList<Product> products, IEnumerable<string> existingSerials)
     {
@@ -20,7 +20,7 @@ public static class ReceiptValidation
         foreach (var item in request.Items)
         {
             var product = products.SingleOrDefault(p => p.Id == item.ProductId && p.IsActive);
-            if (product is null || item.Quantity is < 1 or > 10000 || item.RequiresSerialNumber != product.RequiresSerialNumber)
+            if (product is null || item.Quantity is < 1 or > StockRules.MaxUnits || item.RequiresSerialNumber != product.RequiresSerialNumber)
                 return "Revisá producto, cantidad y requerimiento de seriales.";
             var expectedSerials = product.RequiresSerialNumber ? item.Quantity : 0;
             if (item.Serials?.Length != expectedSerials)
