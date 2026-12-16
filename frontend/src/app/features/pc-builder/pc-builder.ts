@@ -1,3 +1,4 @@
+import { reducedMotion } from '../../shared/anim';
 import { Component, DestroyRef, ElementRef, afterNextRender, computed, inject, signal, viewChild, effect, untracked } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -14,7 +15,6 @@ interface Step { id: string; name: string; query: string; icon: string; amd?: st
 interface Platform { id: PcPlatform; name: string; lines: string; }
 
 const GRID = 6;
-const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 @Component({ selector: 'app-pc-builder', standalone: true,
   imports: [FormsModule, DatePipe, Icon, PcIcon, ProductPhoto],
@@ -104,7 +104,7 @@ export class PcBuilder {
   }
 
   private introChooser() {
-    const root = this.chooser()?.nativeElement; if (!root || reduced()) return;
+    const root = this.chooser()?.nativeElement; if (!root || reducedMotion()) return;
     const cards = root.querySelectorAll('.platform');
     utils.set(root.querySelectorAll('.core'), { opacity: 0.12 });
     const tl = createTimeline({ defaults: { ease: 'outExpo' } });
@@ -117,7 +117,7 @@ export class PcBuilder {
     });
   }
   wave(event: PointerEvent) {
-    if (reduced() || event.pointerType !== 'mouse') return;
+    if (reducedMotion() || event.pointerType !== 'mouse') return;
     const core = (event.target as Element).closest('.core'); const card = (event.currentTarget as Element);
     if (!core) return;
     const from = +(core.getAttribute('data-i') ?? 0);
@@ -131,7 +131,7 @@ export class PcBuilder {
     const root = this.chooser()?.nativeElement;
     const branch = this.workspace.branchId();
     const start = () => { if (branch !== this.workspace.branchId()) return; this.store.platform.set(platform); this.leaving.set(null); this.open(0); };
-    if (!root || reduced()) return start();
+    if (!root || reducedMotion()) return start();
     this.leaving.set(platform);
     const card = root.querySelector(`[data-platform="${platform}"]`)!, other = root.querySelector(`.platform:not([data-platform="${platform}"])`);
     createTimeline({ onComplete: start })
@@ -180,7 +180,7 @@ export class PcBuilder {
     this.store.items.update(items => [...items.filter(i => i.slot !== slot), { slot, product, quantity: 1, offers: [], notices: [] }]);
     this.invalidate(); this.prices(slot); this.pulse(slot);
     clearTimeout(this.advanceTimer);
-    this.advanceTimer = setTimeout(() => this.next(), reduced() ? 0 : 320);
+    this.advanceTimer = setTimeout(() => this.next(), reducedMotion() ? 0 : 320);
   }
   remove(slot: string) { if (!this.busy()) { this.store.items.update(items => items.filter(i => i.slot !== slot)); if (slot === 'cpu') this.confirmedCooler = false; this.invalidate(); } }
   reset() {
@@ -238,15 +238,15 @@ export class PcBuilder {
   private failed(error: { error?: { mensaje?: string } }) { this.busy.set(false); this.error.set(error.error?.mensaje || 'No se pudo verificar la fuente. Reintentá.'); }
 
   private revealPanel() {
-    if (reduced()) return;
+    if (reducedMotion()) return;
     setTimeout(() => { const head = this.host.nativeElement.querySelector('.stage-head'); head && animate(head, { opacity: [0, 1], x: [10, 0], duration: 260, ease: 'outQuart' }); });
   }
   private revealGrid() {
-    if (reduced()) return;
+    if (reducedMotion()) return;
     setTimeout(() => animate(this.host.nativeElement.querySelectorAll('.product-card'), { opacity: [0, 1], y: [10, 0], duration: 320, ease: 'outQuart', delay: stagger(28, { start: 40 }) }));
   }
   private pulse(slot: string) {
-    if (reduced()) return;
+    if (reducedMotion()) return;
     setTimeout(() => { const row = this.host.nativeElement.querySelector(`.step[data-slot="${slot}"] .ico`); row && animate(row, { scale: [0.8, 1], duration: 420, ease: 'outBack(3)' }); });
   }
 }

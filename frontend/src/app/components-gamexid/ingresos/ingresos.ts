@@ -10,6 +10,7 @@ import {
   GamexidService,
   Product,
   ProductLookup,
+  isEan,
   InventoryMovement,
 } from '../../services-gamexid/gamexid-service';
 import { Workspace } from '../../core/workspace';
@@ -83,7 +84,9 @@ export class Ingresos implements OnDestroy {
   ean = '';
   notes = '';
   draft = { sku: '', name: '', requiresSerialNumber: true };
-  get depot() { return this.workspace.branches().find(b => b.code === 'DEP-CENTRAL') ?? this.data.getDeposito(); }
+  get depot() {
+    return this.workspace.depot() ?? { id: 0, name: 'Depósito pendiente de conexión' };
+  }
   constructor() {
     this.load();
 
@@ -171,7 +174,7 @@ export class Ingresos implements OnDestroy {
         this.scanState.set('miss');
         this.scanLabel.set(e.status === 404 ? 'SIN COINCIDENCIA' : e.status === 409 ? 'CÓDIGO AMBIGUO' : 'ERROR DE CONEXIÓN');
         shake(document.querySelector('.scanner'));
-        this.unknown.set(e.status === 404 && /^(?:\d{8}|\d{12,14})$/.test(code));
+        this.unknown.set(e.status === 404 && isEan(code));
         this.fail(e.error?.mensaje || 'No se pudo consultar el catálogo. Revisá la conexión con la API.');
       },
     });
@@ -205,7 +208,7 @@ export class Ingresos implements OnDestroy {
     this.suggestions.set([]);
     this.rejectedAll.set(true);
     this.scanLabel.set('SUGERENCIAS DESCARTADAS');
-    setTimeout(() => document.getElementById('ean-scanner-input')?.focus());
+    this.focusScanner();
   }
   add(p: Product) {
     const from = document.querySelector('.scan-input')?.getBoundingClientRect();
@@ -259,10 +262,14 @@ export class Ingresos implements OnDestroy {
       this.scanMode.set('ean');
     }
   }
+  private focusScanner() {
+    setTimeout(() => document.getElementById('ean-scanner-input')?.focus());
+  }
+
   nextEan() {
     this.scanMode.set('ean');
     this.activeProduct.set(null);
-    setTimeout(() => document.getElementById('ean-scanner-input')?.focus());
+    this.focusScanner();
   }
   createProduct() {
     this.data

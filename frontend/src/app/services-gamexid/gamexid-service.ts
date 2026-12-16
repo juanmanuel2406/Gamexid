@@ -1,6 +1,8 @@
 import { Injectable } from '@angular/core';
-import { Observable, tap, timeout } from 'rxjs';
+import { Observable, timeout } from 'rxjs';
 import { HttpClient } from '@angular/common/http';
+
+export const isEan = (code: string) => /^(?:\d{8}|\d{12,14})$/.test(code);
 
 export type UserRole = 'Administrator' | 'Manager' | 'Operator';
 
@@ -79,7 +81,6 @@ export interface ProductLookup {
 
 @Injectable({ providedIn: 'root' })
 export class GamexidService {
-  private branches: Branch[] = [];
   constructor(private http: HttpClient) {}
 
   login(email: string, password: string): Observable<User> {
@@ -100,12 +101,8 @@ export class GamexidService {
   crearProducto(dto: { sku: string; name: string; ean: string; requiresSerialNumber: boolean }): Observable<Product> {
     return this.http.post<Product>('/api/products', { ...dto, sku: dto.sku.trim(), name: dto.name.trim(), ean: dto.ean.trim() });
   }
-  getDeposito(): Branch {
-    return this.branches.find(b => b.code === 'DEP-CENTRAL') ??
-      { id: 0, code: 'DEP-CENTRAL', name: 'Depósito pendiente de conexión', isActive: false };
-  }
   getSucursales(): Observable<Branch[]> {
-    return this.http.get<Branch[]>('/api/branches').pipe(timeout(15000), tap(branches => this.branches = branches));
+    return this.http.get<Branch[]>('/api/branches').pipe(timeout(15000));
   }
   crearSucursal(dto: { code: string; name: string; address?: string }): Observable<Branch> {
     return this.http.post<Branch>('/api/branches', dto);
