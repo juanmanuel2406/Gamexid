@@ -38,6 +38,12 @@ Edge ejecutó 59 casos de interfaz con servicios simulados. Los 59 pasaron. Se v
 
 Algunas consultas auxiliares a salud, integraciones y movimientos intentaron llegar al puerto 5000 sin un servidor real activo. El proxy registró conexión rechazada. La prueba independiente de sesión real, Aiven y PdfPig quedó omitida porque no había una credencial de prueba disponible. Estos resultados de interfaz no acreditan una operación completa contra producción.
 
+### Revisión del frontend tras la limpieza (f43f202)
+
+El 15 de diciembre, el paquete inicial de producción bajó a 952,40 kB. La compilación terminó con una advertencia por superar en 2,40 kB el objetivo de 950 kB.
+
+El registro de Playwright muestra 59 casos aprobados con servicios simulados y uno omitido por falta de credenciales para la API real. El registro termina en el caso 60, sin el resumen de cierre. El 16 de diciembre se verificó el mismo commit con TypeScript y las opciones `--noEmit --noUnusedLocals --noUnusedParameters`, sin errores.
+
 ## Integraciones pendientes
 
 Las comprobaciones de solo lectura `--check-db` y `--check-gc` no pudieron verificar los servicios externos desde el entorno de revisión. Esto no determina el estado del VPS. La respuesta local de salud sin configuración se probó aparte.
