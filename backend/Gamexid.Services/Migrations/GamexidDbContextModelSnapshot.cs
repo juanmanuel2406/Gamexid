@@ -374,11 +374,6 @@ namespace Gamexid.Services.Migrations
                     b.Property<bool>("Confirmed")
                         .HasColumnType("tinyint(1)");
 
-                    b.Property<string>("Email")
-                        .IsRequired()
-                        .HasMaxLength(160)
-                        .HasColumnType("varchar(160)");
-
                     b.Property<int>("Failures")
                         .HasColumnType("int");
 
@@ -393,13 +388,6 @@ namespace Gamexid.Services.Migrations
                     b.Property<long>("LastStep")
                         .HasColumnType("bigint");
 
-                    b.Property<DateTime?>("LinkExpiry")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<string>("LinkHash")
-                        .HasMaxLength(64)
-                        .HasColumnType("varchar(64)");
-
                     b.Property<DateTime?>("LockedUntil")
                         .HasColumnType("datetime(6)");
 
@@ -407,9 +395,6 @@ namespace Gamexid.Services.Migrations
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
-
-                    b.Property<string>("ProtectedCode")
-                        .HasColumnType("longtext");
 
                     b.Property<string>("ProtectedTotp")
                         .HasColumnType("longtext");
@@ -424,6 +409,11 @@ namespace Gamexid.Services.Migrations
                     b.Property<Guid>("SessionVersion")
                         .HasColumnType("char(36)");
 
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("varchar(160)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("BranchId");
@@ -431,10 +421,7 @@ namespace Gamexid.Services.Migrations
                     b.HasIndex("Challenge")
                         .IsUnique();
 
-                    b.HasIndex("Email")
-                        .IsUnique();
-
-                    b.HasIndex("LinkHash")
+                    b.HasIndex("Username")
                         .IsUnique();
 
                     b.ToTable("Users");

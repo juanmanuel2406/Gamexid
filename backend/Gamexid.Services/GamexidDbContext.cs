@@ -18,7 +18,6 @@ public class GamexidDbContext(DbContextOptions<GamexidDbContext> options) : DbCo
     protected override void OnModelCreating(ModelBuilder model)
     {
         base.OnModelCreating(model);
-        model.Entity<User>().HasIndex(x => x.LinkHash).IsUnique();
         model.Entity<User>().HasIndex(x => x.Challenge).IsUnique();
         model.Entity<Product>().HasIndex(x => x.Name);
         model.Entity<SerializedUnit>().HasIndex(x => new { x.CurrentBranchId, x.Status, x.ProductId });
@@ -38,7 +37,7 @@ public class GamexidDbContext(DbContextOptions<GamexidDbContext> options) : DbCo
         model.Entity<Product>().HasIndex(x => x.Sku).IsUnique();
         model.Entity<Product>().HasIndex(x => x.Ean).IsUnique();
         model.Entity<SerializedUnit>().HasIndex(x => x.SerialNumber).IsUnique();
-        model.Entity<User>().HasIndex(x => x.Email).IsUnique();
+        model.Entity<User>().HasIndex(x => x.Username).IsUnique();
         model.Entity<SerializedUnit>().HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
         model.Entity<SerializedUnit>().HasOne<Branch>().WithMany().HasForeignKey(x => x.CurrentBranchId).OnDelete(DeleteBehavior.Restrict);
         model.Entity<InventoryMovement>().HasMany(x => x.Items).WithOne().HasForeignKey(x => x.InventoryMovementId).OnDelete(DeleteBehavior.Cascade);

@@ -36,7 +36,7 @@ test('API real: sesión, Aiven, sucursales y PdfPig desde Angular, sin guardar d
   page.on('pageerror', error => errors.push(error.message));
   const login = await page.request.post('/api/access/login', {
     headers: { 'X-Gamexid': '1' },
-    data: { email: process.env['GAMEXID_LIVE_EMAIL'] || 'admin@gamexid.com', password: process.env['GAMEXID_LIVE_PASSWORD'] },
+    data: { username: process.env['GAMEXID_LIVE_USERNAME'], password: process.env['GAMEXID_LIVE_PASSWORD'] },
   });
   expect(login.status()).toBe(200);
   const {challenge} = await login.json();

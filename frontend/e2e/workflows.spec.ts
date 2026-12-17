@@ -475,14 +475,14 @@ test('código y cantidad sugeridos requieren confirmación y se descartan con ot
 });
 
 test('el login pide el segundo factor antes de navegar', async ({ page }) => {
-  await page.route('**/api/access/login', r => r.fulfill({json: {challenge: 'qa', totp: false}}));
+  await page.route('**/api/access/login', r => r.fulfill({json: {challenge: 'qa'}}));
   await page.route('**/api/access/verify', r => r.fulfill({json: {id: 1, fullName: 'QA', role: 'Administrator'}}));
   await page.goto('/login');
-  await page.locator('#login-email').fill('qa@example.invalid');
+  await page.locator('#login-username').fill('Usuario Demo');
   await page.locator('#login-password').fill('test-password');
-  await page.getByRole('button', {name: 'Entrar al workspace'}).click();
+  await page.getByRole('button', {name: 'Ingresar'}).click();
   await expect(page).toHaveURL(/login/);
-  await page.getByLabel(/Código enviado/).fill('123456');
+  await page.getByLabel(/Código de la app/).fill('123456');
   await page.getByRole('button', {name: 'Verificar', exact: true}).click();
   await expect(page).toHaveURL(/dashboard/);
 });

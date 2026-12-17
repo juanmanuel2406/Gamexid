@@ -13,7 +13,8 @@
     <p class="eyebrow" data-in>Inventario serializado · red de sedes</p>
     <h1 data-in>Cada consola, cada serial, en la sede correcta.</h1>
     <p class="brand-description" data-in>
-      Ingresos, pedidos y movimientos de las 16 sedes de GamingCity, con trazabilidad por EAN, SKU y número de serie.
+      Ingresos, pedidos y movimientos de las 16 sedes de GamingCity, con trazabilidad por EAN, SKU y
+      número de serie.
     </p>
     <ul class="brand-facts" data-in aria-label="Datos de la red">
       <li><b>16</b><span>sedes conectadas</span></li>
@@ -23,53 +24,60 @@
   </section>
   <section class="access-panel">
     <form class="login-card" (ngSubmit)="ingresar()" novalidate>
-      <h2>{{ token ? 'Crear contraseña' : recovering ? 'Recuperar acceso' : challenge ? 'Verificar identidad' : 'Iniciar sesión' }}</h2>
-      @if (message) { <p role="status">{{ message }}</p> }
+      <h2>{{ challenge ? 'Verificar identidad' : 'Iniciar sesión' }}</h2>
       @if (challenge) {
-        <label class="form-group">{{ totp ? 'Código de la app autenticadora' : 'Código enviado por correo · 10 minutos' }}
-          <input class="form-control" name="code" [(ngModel)]="code" autocomplete="one-time-code" inputmode="numeric" maxlength="6" />
+        <label class="form-group"
+          >Código de la app autenticadora
+          <input
+            class="form-control"
+            name="code"
+            [(ngModel)]="code"
+            autocomplete="one-time-code"
+            inputmode="numeric"
+            maxlength="6"
+          />
         </label>
-        <label><input type="checkbox" name="remember" [(ngModel)]="remember" /> Recordar este dispositivo 30 días</label>
+        <label
+          ><input type="checkbox" name="remember" [(ngModel)]="remember" /> Recordar este
+          dispositivo 30 días</label
+        >
       } @else {
-      @if (!token) {
+        <label class="form-group" for="login-username"
+          ><span class="form-label">Usuario</span>
+          <div class="input-icon">
+            <gx-icon name="user" /><input
+              id="login-username"
+              name="username"
+              type="text"
+              maxlength="160"
+              class="form-control"
+              [(ngModel)]="username"
+              autocomplete="username"
+              placeholder="Nombre de usuario"
+              required
+            /></div
+        ></label>
 
-      <label class="form-group" for="login-email"
-        ><span class="form-label">Email</span>
-        <div class="input-icon">
-          <gx-icon name="mail" /><input
-            id="login-email"
-            name="email"
-            type="email"
-            class="form-control"
-            [(ngModel)]="email"
-            autocomplete="username"
-            placeholder="nombre@gamexid.com"
-            required
-          /></div
-      ></label>
-      }
-      @if (!recovering) {
-      <label class="form-group" for="login-password"
-        ><span class="form-label">{{ token ? 'Nueva contraseña (12 a 72 caracteres)' : 'Contraseña' }}</span>
-        <div class="input-icon">
-          <gx-icon name="lock" /><input
-            id="login-password"
-            name="password"
-            [type]="visible() ? 'text' : 'password'"
-            class="form-control"
-            [(ngModel)]="password"
-            [attr.autocomplete]="token ? 'new-password' : 'current-password'"
-            required
-          /><button
-            type="button"
-            class="password-toggle"
-            (click)="visible.set(!visible())"
-            [attr.aria-label]="visible() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
-          >
-            <gx-icon [name]="visible() ? 'hidden' : 'eye'" />
-          </button></div
-      ></label>
-      }
+        <label class="form-group" for="login-password"
+          ><span class="form-label">Contraseña</span>
+          <div class="input-icon">
+            <gx-icon name="lock" /><input
+              id="login-password"
+              name="password"
+              [type]="visible() ? 'text' : 'password'"
+              class="form-control"
+              [(ngModel)]="password"
+              autocomplete="current-password"
+              required
+            /><button
+              type="button"
+              class="password-toggle"
+              (click)="visible.set(!visible())"
+              [attr.aria-label]="visible() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+            >
+              <gx-icon [name]="visible() ? 'hidden' : 'eye'" />
+            </button></div
+        ></label>
       }
       @if (error()) {
         <p class="notice status-error" role="alert"><gx-icon name="alert" />{{ error() }}</p>
@@ -80,12 +88,14 @@
         } @else if (busy()) {
           <span class="spinner" aria-hidden="true"></span> Validando credenciales
         } @else {
-          {{ token ? 'Confirmar' : recovering ? 'Enviar enlace' : challenge ? 'Verificar' : 'Entrar al workspace' }} <gx-icon name="arrow" />
+          {{ challenge ? 'Verificar' : 'Ingresar' }} <gx-icon name="arrow" />
         }
       </button>
-      <button type="button" [disabled]="busy()" (click)="token || challenge || recovering ? back() : recovering = true">
-        {{ token || challenge || recovering ? 'Volver al inicio de sesión' : 'Activar cuenta o recuperar contraseña' }}
-      </button>
+      @if (challenge) {
+        <button type="button" [disabled]="busy()" (click)="back()">
+          Volver al inicio de sesión
+        </button>
+      }
       <div class="access-foot">
         <gx-icon name="shield" />
         <p>Sesión con cookie segura de 8 horas. Usá únicamente una cuenta autorizada.</p>

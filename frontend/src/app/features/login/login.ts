@@ -23,14 +23,10 @@ export class Login {
   private router = inject(Router);
   private host = inject(ElementRef<HTMLElement>);
   private http = inject(HttpClient);
-  token = new URLSearchParams(location.hash.slice(1)).get('token');
   challenge = '';
-  totp = false;
   code = '';
   remember = false;
-  recovering = false;
-  message = '';
-  email = '';
+  username = '';
   password = '';
   readonly visible = signal(false);
   readonly busy = signal(false);
@@ -38,7 +34,6 @@ export class Login {
   readonly error = signal('');
 
   constructor() {
-    if (this.token) history.replaceState(null, "", location.pathname);
     afterNextRender(() => this.opening());
   }
   private el<T extends Element = HTMLElement>(sel: string) {
@@ -58,7 +53,11 @@ export class Login {
       ease: 'inOutQuart',
       onComplete: () => {
         animate(this.el('.seam'), { opacity: 0, duration: 250 });
-        animate(this.el('.curtain .top'), { translateY: '-100%', duration: 650, ease: 'inOutQuart' });
+        animate(this.el('.curtain .top'), {
+          translateY: '-100%',
+          duration: 650,
+          ease: 'inOutQuart',
+        });
         animate(this.el('.curtain .bot'), {
           translateY: '100%',
           duration: 650,
@@ -72,18 +71,22 @@ export class Login {
           duration: 700,
           ease: 'outExpo',
         });
-        animate(this.el('.login-card'), { translateY: [24, 0], opacity: [0, 1], duration: 800, delay: 250, ease: 'outExpo' });
+        animate(this.el('.login-card'), {
+          translateY: [24, 0],
+          opacity: [0, 1],
+          duration: 800,
+          delay: 250,
+          ease: 'outExpo',
+        });
       },
     });
   }
   ingresar() {
     if (this.busy()) return;
     this.error.set('');
-    this.message = '';
-    if (this.token || this.recovering) return this.recover();
     if (this.challenge) return this.verify();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.email.trim())) {
-      this.error.set('Ingresá un email válido.');
+    if (!this.username.trim()) {
+      this.error.set('Ingresá tu usuario.');
       shake(this.el('.login-card')[0]);
       return;
     }
@@ -93,12 +96,11 @@ export class Login {
       return;
     }
     this.busy.set(true);
-    this.data.login(this.email.trim().toLowerCase(), this.password).subscribe({
+    this.data.login(this.username.trim().toLowerCase(), this.password).subscribe({
       next: (u) => {
         if ('challenge' in u) {
           this.busy.set(false);
           this.challenge = u.challenge;
-          this.totp = u.totp;
           this.password = '';
           return;
         }
@@ -110,7 +112,14 @@ export class Login {
           this.router.navigateByUrl('/dashboard');
         };
         if (reducedMotion()) return go();
-        animate(this.el('.login-wrap'), { opacity: [1, 0], scale: [1, 0.98], duration: 380, delay: 250, ease: 'inQuad', onComplete: go });
+        animate(this.el('.login-wrap'), {
+          opacity: [1, 0],
+          scale: [1, 0.98],
+          duration: 380,
+          delay: 250,
+          ease: 'inQuad',
+          onComplete: go,
+        });
       },
       error: (e) => {
         this.busy.set(false);
@@ -124,37 +133,20 @@ export class Login {
     this.busy.set(true);
     const { challenge, code, remember } = this;
     this.http.post<User>('/api/access/verify', { challenge, code, remember }).subscribe({
-      next: user => {
+      next: (user) => {
         this.workspace.setUser(user);
         this.router.navigateByUrl('/dashboard');
       },
-      error: e => {
+      error: (e) => {
         this.busy.set(false);
         this.error.set(this.mensajeDeError(e.status, 'Código inválido o vencido.'));
       },
     });
   }
 
-  private recover() {
-    const reset = !!this.token;
-    const payload = reset ? { token: this.token, password: this.password } : { email: this.email };
-    this.busy.set(true);
-    this.http.post('/api/access/' + (reset ? 'reset' : 'recover'), payload).subscribe({
-      next: () => {
-        this.message = reset ? 'Contraseña guardada. Iniciá sesión.' : 'Si tu cuenta está activa, revisá el correo.';
-        this.back();
-      },
-      error: () => {
-        this.busy.set(false);
-        this.error.set('Revisá los datos o solicitá otro enlace.');
-      },
-    });
-  }
-
   back() {
     this.busy.set(false);
-    this.recovering = false;
-    this.token = this.challenge = this.code = this.password = '';
+    this.challenge = this.code = this.password = '';
     this.error.set('');
   }
 
@@ -163,12 +155,13 @@ export class Login {
       return 'Demasiados intentos. Esperá un minuto.';
     }
     if (estado === 503) {
-      return mensaje || 'La base de datos no está disponible. Revisá la conexión de la API con MySQL.';
+      return (
+        mensaje || 'La base de datos no está disponible. Revisá la conexión de la API con MySQL.'
+      );
     }
     if (estado === 0) {
       return 'No hay conexión con la API. Verificá que Gamexid.Api esté en ejecución.';
     }
     return mensaje || 'No se pudo iniciar sesión.';
   }
-
 }

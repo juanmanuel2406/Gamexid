@@ -1,15 +1,14 @@
 # GameX ID
 
-## Versión del 16 de diciembre
+## Versión del 17 de diciembre
 
-Revisá la [guía de operación](docs/Operacion.md) para configurar correo, claves privadas, migración, pruebas y vuelta atrás. Las cuentas previas requieren activación. La API nueva reemplaza el acceso del piloto.
+Revisá la [guía de operación](docs/Operacion.md) para configurar usuarios internos, migración, pruebas y vuelta atrás. El administrador crea las cuentas y asigna sus permisos en Mi cuenta. El acceso requiere usuario y contraseña, sin registro público.
 
 ```mermaid
 flowchart LR
   Web[Angular 20] --> Proxy[Nginx]
   Proxy --> API[Gamexid.Api]
   API --> DB[(MySQL)]
-  API --> SMTP[Correo]
   API --> GC[Gaming City]
   API --> AI[Gemini]
 ```

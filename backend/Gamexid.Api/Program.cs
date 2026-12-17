@@ -22,7 +22,6 @@ builder.Services.AddSingleton(database);
 builder.Services.AddDbContext<GamexidDbContext>(database.Configure);
 builder.Services.AddSingleton<PdfInvoiceExtractor>();
 builder.Services.AddMemoryCache();
-builder.Services.AddScoped<AccountMail>();
 builder.Services.AddProblemDetails();
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
@@ -159,11 +158,6 @@ app.Use(async (context, next) =>
         return;
     }
     try { await next(); }
-    catch (System.Net.Mail.SmtpException e)
-    {
-        app.Logger.LogError("Fallo SMTP {Status}", e.StatusCode);
-        await Results.Problem(statusCode: 503, title: "No se pudo enviar el correo.").ExecuteAsync(context);
-    }
     catch (DbUpdateConcurrencyException)
     {
         context.Response.StatusCode = 409;

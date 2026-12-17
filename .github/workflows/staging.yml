@@ -19,10 +19,10 @@ jobs:
         working-directory: frontend
         env:
           GAMEXID_TEST_URL: ${{ vars.STAGING_URL }}
-          GAMEXID_LIVE_EMAIL: ${{ secrets.STAGING_EMAIL }}
+          GAMEXID_LIVE_USERNAME: ${{ secrets.STAGING_USERNAME }}
           GAMEXID_LIVE_PASSWORD: ${{ secrets.STAGING_PASSWORD }}
           GAMEXID_LIVE_TOTP_HEX: ${{ secrets.STAGING_TOTP_HEX }}
         run: |
-          test -n "$GAMEXID_LIVE_EMAIL" && test -n "$GAMEXID_LIVE_PASSWORD" && test -n "$GAMEXID_LIVE_TOTP_HEX" || exit 1
+          test -n "$GAMEXID_LIVE_USERNAME" && test -n "$GAMEXID_LIVE_PASSWORD" || exit 1
           [[ "$GAMEXID_TEST_URL" == https://* ]] || exit 1
           npx playwright test e2e/live-api.spec.ts

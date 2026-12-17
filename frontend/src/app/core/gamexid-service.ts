@@ -59,7 +59,7 @@ export interface InventoryMovementItem {
 export interface User {
   id: number;
   fullName: string;
-  email: string;
+  username: string;
   role: UserRole;
   branchId?: number;
   isActive: boolean;
@@ -83,8 +83,8 @@ export interface ProductLookup {
 export class GamexidService {
   constructor(private http: HttpClient) {}
 
-  login(email: string, password: string) {
-    return this.http.post<User | {challenge: string; totp: boolean}>('/api/access/login', { email, password });
+  login(username: string, password: string) {
+    return this.http.post<User | {challenge: string}>('/api/access/login', { username, password });
   }
   session(): Observable<User> { return this.http.get<User>('/api/access/me'); }
   logout(): Observable<void> { return this.http.post<void>('/api/access/logout', {}); }

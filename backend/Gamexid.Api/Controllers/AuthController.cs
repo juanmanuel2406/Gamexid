@@ -15,11 +15,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Gamexid.Api.Controllers;
 
-public record LoginRequest([Required, EmailAddress, MaxLength(160)] string Email, [Required, MaxLength(256)] string Password);
+public record LoginRequest([Required, MaxLength(160)] string Username, [Required, MaxLength(256)] string Password);
 
 
 [ApiController, Route("api/access")]
-public class AuthController(GamexidDbContext db, AccountMail mail, IDataProtectionProvider provider) : ControllerBase
+public class AuthController(GamexidDbContext db, IDataProtectionProvider provider) : ControllerBase
 {
     private readonly IDataProtector codes = provider.CreateProtector("Gamexid.codes");
     private readonly ITimeLimitedDataProtector devices = provider.CreateProtector("Gamexid.device").ToTimeLimitedDataProtector();
@@ -29,7 +29,7 @@ public class AuthController(GamexidDbContext db, AccountMail mail, IDataProtecti
     private static bool Valid(User user, string password) =>
         user.PasswordHash.StartsWith("$2")
             ? BCrypt.Net.BCrypt.Verify(password, user.PasswordHash)
-            : new PasswordHasher<string>().VerifyHashedPassword(user.Email, user.PasswordHash, password) != PasswordVerificationResult.Failed;
+            : new PasswordHasher<string>().VerifyHashedPassword(user.Username, user.PasswordHash, password) != PasswordVerificationResult.Failed;
 
     private async Task Save(User? user, string outcome)
     {
@@ -41,14 +41,14 @@ public class AuthController(GamexidDbContext db, AccountMail mail, IDataProtecti
     private async Task<IActionResult> Reject(User? user, string outcome)
     {
         await Save(user, outcome);
-        return Unauthorized(new { mensaje = "Acceso denegado. Revisá tus datos o solicitá un nuevo enlace." });
+        return Unauthorized(new { mensaje = "Acceso denegado. Revisá tus datos." });
     }
 
     [AllowAnonymous, HttpPost("login"), EnableRateLimiting("login")]
     public async Task<IActionResult> Login(LoginRequest request, CancellationToken ct)
     {
-        var email = request.Email.Trim().ToLowerInvariant();
-        var user = await db.Users.SingleOrDefaultAsync(x => x.Email == email, ct);
+        var username = request.Username.Trim().ToLowerInvariant();
+        var user = await db.Users.SingleOrDefaultAsync(x => x.Username == username, ct);
         if (user is not { IsActive: true, Confirmed: true } || user.LockedUntil > DateTime.UtcNow)
             return await Reject(user, "blocked");
         if (!Valid(user, request.Password))
@@ -63,20 +63,13 @@ public class AuthController(GamexidDbContext db, AccountMail mail, IDataProtecti
         }
         user.Failures = 0;
         user.Challenge = null;
-        if (Known(user, true)) return await Grant(user, true);
+        if (user.ProtectedTotp == null || Known(user, true)) return await Grant(user, true);
         var challenge = Token();
         user.Challenge = Hash(challenge);
         user.Attempts = 0;
         user.CodeExpiry = DateTime.UtcNow.AddMinutes(10);
-        var totp = user.ProtectedTotp != null && user.Role == UserRole.Administrator;
-        if (!totp)
-        {
-            var code = RandomNumberGenerator.GetInt32(1000000).ToString("D6");
-            user.ProtectedCode = codes.Protect(code);
-            await mail.Send(email, "Código de Gamexid", $"Tu código es {code}. Vence en 10 minutos.");
-        }
         await Save(user, "challenge");
-        return Ok(new { challenge, totp });
+        return Ok(new { challenge });
     }
 
     public record Verification([Required, StringLength(64)] string Challenge, [Required, StringLength(6)] string Code, bool Remember);
@@ -90,8 +83,7 @@ public class AuthController(GamexidDbContext db, AccountMail mail, IDataProtecti
             user.LockedUntil > DateTime.UtcNow || user.Attempts >= 5)
             return await Reject(user, "expired");
         var valid = user.Role == UserRole.Administrator && user.ProtectedTotp != null
-            ? CheckTotp(user, user.ProtectedTotp, input.Code)
-            : user.ProtectedCode != null && codes.Unprotect(user.ProtectedCode) == input.Code;
+            && CheckTotp(user, user.ProtectedTotp, input.Code);
         if (!valid)
         {
             if (++user.Attempts >= 5)
@@ -101,7 +93,7 @@ public class AuthController(GamexidDbContext db, AccountMail mail, IDataProtecti
             }
             return await Reject(user, "code");
         }
-        user.Challenge = user.ProtectedCode = null;
+        user.Challenge = null;
         return await Grant(user, input.Remember);
     }
 
@@ -128,14 +120,11 @@ public class AuthController(GamexidDbContext db, AccountMail mail, IDataProtecti
 
     private async Task<IActionResult> Grant(User user, bool remember)
     {
-        var trusted = Known(user, true);
         if (user.Role != UserRole.Administrator && (user.BranchId == null ||
             !await db.Branches.AnyAsync(b => b.Id == user.BranchId && b.IsActive)))
             return await Reject(user, "branch");
-        if (!Known(user, false))
-            await mail.Send(user.Email, "Nuevo dispositivo en Gamexid", $"Acceso el {DateTime.UtcNow:u} desde {Ip}. Si no fuiste vos, restablecé tu contraseña.");
         await Save(user, "success");
-        if (!trusted)
+        if (user.ProtectedTotp != null && remember)
         {
             var duration = TimeSpan.FromDays(30);
             var cookie = devices.Protect($"{user.Id}:{user.SessionVersion}:{remember}", duration);
@@ -146,7 +135,7 @@ public class AuthController(GamexidDbContext db, AccountMail mail, IDataProtecti
         }
         var principal = new ClaimsPrincipal(new ClaimsIdentity([
             new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-            new Claim(ClaimTypes.Name, user.Email),
+            new Claim(ClaimTypes.Name, user.Username),
             new Claim("version", user.SessionVersion.ToString()),
             new Claim(ClaimTypes.Role, user.Role.ToString())
         ], CookieAuthenticationDefaults.AuthenticationScheme));
@@ -168,41 +157,11 @@ public class AuthController(GamexidDbContext db, AccountMail mail, IDataProtecti
         return NoContent();
     }
 
-    private static object Profile(User user) => new { user.Id, user.FullName, user.Email, user.Role, user.BranchId, user.IsActive };
+    private static object Profile(User user) => new { user.Id, user.FullName, user.Username, user.Role, user.BranchId, user.IsActive };
 
-    public record Address([EmailAddress, Required, MaxLength(160)] string Email);
-    public record Reset([Required, MaxLength(64)] string Token, [Required, MinLength(12), MaxLength(72)] string Password);
     public record Change([Required, MaxLength(256)] string Current, [Required, MinLength(12), MaxLength(72)] string Password);
-    public record Account([Required, MaxLength(120)] string FullName, [Required, EmailAddress, MaxLength(160)] string Email,
-        UserRole Role, int? BranchId, bool IsActive);
-
-    [AllowAnonymous, HttpPost("recover"), EnableRateLimiting("login")]
-    public async Task<IActionResult> Recover(Address request)
-    {
-        var email = request.Email.Trim().ToLowerInvariant();
-        var user = await db.Users.SingleOrDefaultAsync(x => x.Email == email && x.IsActive);
-        if (user != null) await SendLink(user);
-        return Accepted();
-    }
-
-    private async Task SendLink(User user)
-    {
-        var token = Token();
-        user.LinkHash = Hash(token);
-        user.LinkExpiry = DateTime.UtcNow.AddDays(1);
-        user.Revision = Guid.NewGuid();
-        await mail.Link(user.Email, token, !user.Confirmed);
-        await db.SaveChangesAsync();
-    }
-
-    [AllowAnonymous, HttpPost("reset"), EnableRateLimiting("login")]
-    public async Task<IActionResult> ResetPassword(Reset input)
-    {
-        var hash = Hash(input.Token);
-        var user = await db.Users.SingleOrDefaultAsync(u => u.LinkHash == hash && u.IsActive);
-        if (user == null || user.LinkExpiry == null || user.LinkExpiry <= DateTime.UtcNow) return BadRequest();
-        return await SetPassword(user, input.Password);
-    }
+    public record Account([Required, MaxLength(120)] string FullName, [Required, MaxLength(160)] string Username,
+        UserRole Role, int? BranchId, bool IsActive, [MinLength(12), MaxLength(72)] string? Password = null);
 
     [HttpPost("password"), EnableRateLimiting("login")]
     public async Task<IActionResult> Password(Change input)
@@ -214,7 +173,9 @@ public class AuthController(GamexidDbContext db, AccountMail mail, IDataProtecti
 
     private static void Revoke(User user)
     {
-        user.LinkHash = user.Challenge = user.ProtectedCode = null;
+        user.Challenge = null;
+        user.Failures = 0;
+        user.LockedUntil = null;
         user.SessionVersion = user.Revision = Guid.NewGuid();
     }
 
@@ -225,8 +186,6 @@ public class AuthController(GamexidDbContext db, AccountMail mail, IDataProtecti
         Revoke(user);
         user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(password, 12);
         user.Confirmed = true;
-        user.LockedUntil = null;
-        user.Failures = 0;
         await db.SaveChangesAsync();
         await HttpContext.SignOutAsync();
         return NoContent();
@@ -242,12 +201,15 @@ public class AuthController(GamexidDbContext db, AccountMail mail, IDataProtecti
         if (input.Role is not (UserRole.Administrator or UserRole.Operator)) return BadRequest();
         if (input.Role == UserRole.Operator && !await db.Branches.AnyAsync(b => b.Id == input.BranchId && b.IsActive))
             return BadRequest(new { mensaje = "Seleccioná una sucursal activa." });
-        var email = input.Email.ToLowerInvariant().Trim();
-        if (await db.Users.AnyAsync(u => u.Email == email && u.Id != id)) return Conflict();
-        var user = id == null ? new User { Email = email, FullName = input.FullName, PasswordHash = "" }
+        if (id == null && string.IsNullOrWhiteSpace(input.Password)) return BadRequest();
+        if (input.Password != null && (string.IsNullOrWhiteSpace(input.Password) ||
+            System.Text.Encoding.UTF8.GetByteCount(input.Password) > 72)) return BadRequest();
+        var username = input.Username.ToLowerInvariant().Trim();
+        if (await db.Users.AnyAsync(u => u.Username == username && u.Id != id)) return Conflict(new { mensaje = "Ese usuario ya existe." });
+        var user = id == null ? new User { Username = username, FullName = input.FullName, PasswordHash = "" }
             : await db.Users.FindAsync(id);
         if (user == null) return NotFound();
-        if (id?.ToString() == User.FindFirstValue(ClaimTypes.NameIdentifier) || email != user.Email) return Forbid();
+        if (id?.ToString() == User.FindFirstValue(ClaimTypes.NameIdentifier) || username != user.Username) return Forbid();
         if (id == null) db.Users.Add(user);
         Revoke(user);
         user.FullName = input.FullName.Trim();
@@ -255,8 +217,12 @@ public class AuthController(GamexidDbContext db, AccountMail mail, IDataProtecti
         user.Role = input.Role;
         user.BranchId = input.Role == UserRole.Operator ? input.BranchId : null;
         if (user.Role != UserRole.Administrator) user.ProtectedTotp = null;
-        if (user.IsActive && !user.Confirmed) await SendLink(user);
-        else await db.SaveChangesAsync();
+        if (input.Password != null)
+        {
+            user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(input.Password, 12);
+            user.Confirmed = true;
+        }
+        await db.SaveChangesAsync();
         return Ok(Profile(user));
     }
 

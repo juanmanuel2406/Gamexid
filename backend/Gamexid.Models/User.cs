@@ -6,7 +6,7 @@ public class User
 {
     public int Id { get; set; }
     [MaxLength(120)] public required string FullName { get; set; }
-    [MaxLength(160)] public required string Email { get; set; }
+    [MaxLength(160)] public required string Username { get; set; }
     [MaxLength(100)] public required string PasswordHash { get; set; }
     public UserRole Role { get; set; } = UserRole.Operator;
     public int? BranchId { get; set; }
@@ -14,10 +14,7 @@ public class User
     public bool Confirmed { get; set; }
     public int Failures { get; set; }
     public DateTime? LockedUntil { get; set; }
-    [MaxLength(64)] public string? LinkHash { get; set; }
-    public DateTime? LinkExpiry { get; set; }
     [MaxLength(64)] public string? Challenge { get; set; }
-    public string? ProtectedCode { get; set; }
     public DateTime? CodeExpiry { get; set; }
     public int Attempts { get; set; }
     public string? ProtectedTotp { get; set; }

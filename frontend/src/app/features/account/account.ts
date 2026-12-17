@@ -13,6 +13,7 @@ export class Account {
   readonly workspace = inject(Workspace);
   private http = inject(HttpClient);
   users: User[] = [];
+  newPassword = '';
   current = '';
   password = '';
   setup?: { key: string; challenge: string };
@@ -32,7 +33,7 @@ export class Account {
   }
 
   empty(): User {
-    return { id: 0, fullName: '', email: '', role: 'Operator', isActive: true };
+    return { id: 0, fullName: '', username: '', role: 'Operator', isActive: true };
   }
 
   load() {
@@ -41,17 +42,26 @@ export class Account {
       .subscribe({ next: (users) => (this.users = users), error: this.error });
   }
 
+  branchName(id?: number) {
+    return (
+      this.workspace.selectableBranches().find((branch) => branch.id === id)?.name ?? 'Sin asignar'
+    );
+  }
+
   edit(user: User) {
+    this.newPassword = '';
     this.user = { ...user };
   }
 
   save() {
     this.busy = true;
     const path = '/api/access/users' + (this.user.id ? '/' + this.user.id : '');
-    this.http.post(path, this.user).subscribe({
+    const account = { ...this.user, password: this.newPassword || null };
+    this.http.post(path, account).subscribe({
       next: () => {
         this.busy = false;
-        this.workspace.notify(this.user.id ? 'Usuario actualizado.' : 'Invitación enviada.');
+        this.workspace.notify(this.user.id ? 'Usuario actualizado.' : 'Usuario creado.');
+        this.newPassword = '';
         this.user = this.empty();
         this.load();
       },

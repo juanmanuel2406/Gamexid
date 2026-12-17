@@ -34,9 +34,9 @@ public class InventoryRegressionTests
     public async Task ProfileRequiresAnActiveUser(string id, bool active, int status)
     {
         await using var db = CreateDatabase();
-        db.Users.Add(new User { Id = 7, FullName = "Test", Email = "test@example.invalid", PasswordHash = "", IsActive = active });
+        db.Users.Add(new User { Id = 7, FullName = "Test", Username = "test@example.invalid", PasswordHash = "", IsActive = active });
         await db.SaveChangesAsync();
-        var controller = new AuthController(db, null!, new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider()) { ControllerContext = Context(id) };
+        var controller = new AuthController(db, new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider()) { ControllerContext = Context(id) };
         var result = await controller.Me(default);
         if (status == 200) Assert.IsType<OkObjectResult>(result);
         else Assert.IsType<UnauthorizedResult>(result);
@@ -49,7 +49,7 @@ public class InventoryRegressionTests
     public async Task CatalogChecksPermissionsBeforeLookingUpAnUnknownBranch(UserRole role, int expected)
     {
         await using var db = CreateDatabase();
-        db.Users.Add(new User { Id = 7, FullName = "Test", Email = "test@example.invalid", PasswordHash = "", BranchId = 1, Role = role });
+        db.Users.Add(new User { Id = 7, FullName = "Test", Username = "test@example.invalid", PasswordHash = "", BranchId = 1, Role = role });
         await db.SaveChangesAsync();
         var controller = new CatalogController(db, null!) { ControllerContext = Context("7") };
         var result = await controller.Products(2, default);
@@ -190,7 +190,7 @@ public class InventoryRegressionTests
             .ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.InMemoryEventId.TransactionIgnoredWarning))
             .Options;
         var db = new GamexidDbContext(options);
-        db.Users.Add(new User { Id = 7, FullName = "Test", Email = "test@example.invalid", PasswordHash = "", BranchId = 1 });
+        db.Users.Add(new User { Id = 7, FullName = "Test", Username = "test@example.invalid", PasswordHash = "", BranchId = 1 });
         db.Branches.Add(new Branch { Id = 1, Code = "DEP-CENTRAL", Name = "Test" });
         await db.SaveChangesAsync();
         return db;
