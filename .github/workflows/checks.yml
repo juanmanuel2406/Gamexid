@@ -11,7 +11,7 @@ jobs:
         with:
           dotnet-version: 9.0.x
       - run: dotnet build backend/Gamexid.sln -c Release
-      - run: dotnet test backend/Gamexid.sln -c Release --no-build
+      - run: dotnet test tests/Gamexid.Tests.csproj -c Release
       - run: dotnet format whitespace backend/Gamexid.sln --no-restore --verify-no-changes --include backend/Gamexid.Api/StockService.cs backend/Gamexid.Api/LoginCodes.cs
   frontend:
     runs-on: ubuntu-latest

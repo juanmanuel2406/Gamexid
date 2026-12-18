@@ -17,8 +17,9 @@ Proyecto Final de Análisis de Sistemas. Aplicación para controlar ingresos y p
 
 | Carpeta | Contenido |
 | --- | --- |
-| [backend](backend/README.md) | Solución de Visual Studio con la API, acceso, modelos, servicios, migraciones y pruebas |
-| [frontend](frontend/README.md) | Aplicación Angular, configuración de desarrollo y pruebas de interfaz |
+| [backend](backend/README.md) | Solución de Visual Studio con la API, acceso, modelos, servicios y migraciones |
+| [frontend](frontend/README.md) | Aplicación Angular y configuración de desarrollo |
+| [tests](tests/) | Pruebas automáticas del backend que GitHub ejecuta antes de preparar la versión |
 | [docs](docs/Revision.md) | Revisión de la consigna y anexos de la entrega |
 
 ## Ejecutar en desarrollo
@@ -47,7 +48,8 @@ Abrí http://localhost:4200. El proxy envía las consultas a http://localhost:50
 Desde la raíz, con las dependencias instaladas, ejecutá estas comprobaciones.
 
 ```powershell
-dotnet test backend/Gamexid.sln -c Release
+dotnet build backend/Gamexid.sln -c Release
+dotnet test tests/Gamexid.Tests.csproj -c Release
 cd frontend
 npm run build
 npm run lint
