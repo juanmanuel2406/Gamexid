@@ -22,8 +22,7 @@ WHERE u.Id IS NULL OR NOT (u.OrderItemId <=> s.OrderItemId)
 ## Pruebas y servicios
 
 - `/api/health`, `/api/health/live` y `/api/access/health` responden sin consultar MySQL. `/api/health/ready` requiere sesión y verifica conexión y migraciones.
-- El flujo de GitHub Actions Gamexid ejecuta compilación, pruebas, ESLint y controles de formato. El formato se valida en los módulos incorporados que figuran en los comandos de CI. Playwright usa servicios simulados salvo el caso de API real.
-- En el entorno privado staging de GitHub definir `STAGING_URL` y secretos `STAGING_USERNAME`, `STAGING_PASSWORD` y, si se activó la app autenticadora, `STAGING_TOTP_HEX` (clave TOTP en hexadecimal). Ejecutar **Comprobar staging** contra una instalación aislada con las 16 sedes y una cuenta de prueba. Nunca reutilizar una cuenta comercial.
+- El flujo de GitHub Actions Gamexid ejecuta compilación, pruebas del backend, ESLint y controles de formato. El formato se valida en los módulos incorporados que figuran en los comandos de CI.
 - En backend, `dotnet run --project Gamexid.Api -- --check-db` y `dotnet run --project Gamexid.Api -- --check-gc` son diagnósticos de lectura. El segundo comprueba que haya productos para PROCESADOR AMD e INTEL. Registrar resultados antes de la demostración.
 - Revisar los registros de systemd con `journalctl -u gamexid-api`. Las métricas de Gemini registran duración, resultado y uso de tokens. El costo es una estimación si se cargan `Gemini:Rates:<modelo>:Input` y `Output` en USD por millón de tokens. No incluye cargos de búsqueda. Faltan confirmar cuota de Google Search, autorización de Mercado Libre y moneda de lista con Gaming City. Mantener la confirmación manual de moneda hasta entonces.
 

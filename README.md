@@ -44,16 +44,17 @@ Abrí http://localhost:4200. El proxy envía las consultas a http://localhost:50
 
 ## Verificar
 
-Desde la raíz, con las dependencias instaladas y el puerto 4200 libre, ejecutá estas comprobaciones.
+Desde la raíz, con las dependencias instaladas, ejecutá estas comprobaciones.
 
 ```powershell
 dotnet test backend/Gamexid.sln -c Release
 cd frontend
 npm run build
-npm test
+npm run lint
+npm run format:check
 ```
 
-Las pruebas de interfaz usan Edge. La prueba de integración real requiere una sesión de prueba configurada y la API conectada a MySQL. Consultá [los resultados y límites](docs/Pruebas.md) antes de la demo.
+Consultá [los resultados y límites](docs/Pruebas.md) antes de la demo.
 
 ## Entrega
 

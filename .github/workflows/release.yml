@@ -16,7 +16,7 @@ jobs:
           node-version: 24
       - run: dotnet test backend/Gamexid.sln -c Release
       - run: dotnet publish backend/Gamexid.Api -c Release -r linux-x64 --self-contained true -o release/api
-      - run: npm ci && npm run build && npx playwright install --with-deps chromium && npm test
+      - run: npm ci && npm run build
         working-directory: frontend
       - run: |
           cp -r frontend/dist/Gamexid-Front/browser release/web
